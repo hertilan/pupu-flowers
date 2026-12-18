@@ -12,7 +12,13 @@ const STATUS_HEADLINES: Record<string, string> = {
 };
 
 function appUrl(path: string) {
-  const base = (process.env.NEXT_PUBLIC_APP_URL || siteConfig.url || 'http://localhost:3000').replace(/\/+$/, '');
+  const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  const base = (
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (vercelHost ? `https://${vercelHost}` : '') ||
+    siteConfig.url ||
+    'http://localhost:3000'
+  ).replace(/\/+$/, '');
   return `${base}${path}`;
 }
 

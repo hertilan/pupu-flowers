@@ -23,7 +23,11 @@ export const siteConfig = {
   tagline: 'A little bloom. A lot of feeling.',
   description: 'Flowers for meaningful moments in Kigali. Explore bouquets, weddings, celebrations and thoughtful gifts.',
   /** Public base URL (used in emails, manifest, SEO). */
-  url: process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
+  url:
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '') ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '') ||
+    'http://localhost:3000',
 
   // ─── Logo & icons (paths under /public or absolute URLs) ───────────
   logo: {
