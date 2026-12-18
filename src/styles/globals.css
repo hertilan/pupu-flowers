@@ -1,0 +1,217 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Fallback tokens. Brand colors (primary, accent/destructive, success) are
+  overridden at runtime from `siteConfig.colors` in src/config/site.config.ts.
+*/
+
+@layer base {
+  :root {
+    --background: 240 30% 99%;
+    --foreground: 240 45% 12%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 240 45% 12%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 45% 12%;
+
+    /* primary (overridden by siteConfig.colors) */
+    --primary: 240 100% 19%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Soft primary wash */
+    --secondary: 240 35% 95%;
+    --secondary-foreground: 240 100% 19%;
+
+    --muted: 240 25% 96%;
+    --muted-foreground: 240 12% 42%;
+
+    /* Lighter primary surface / accent */
+    --accent: 240 45% 94%;
+    --accent-foreground: 240 100% 19%;
+
+    /* Warning / highlight derived from destructive */
+    --highlight: 11 85% 52%;
+    --highlight-foreground: 0 0% 100%;
+
+    /* accent (overridden by siteConfig.colors) */
+    --destructive: 11 89% 44%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* #247410 */
+    --success: 108 76% 26%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 240 20% 90%;
+    --input: 240 20% 90%;
+    --ring: 240 100% 19%;
+
+    --radius: 0.5rem;
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 240 45% 12%;
+    --sidebar-primary: 240 100% 19%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 35% 95%;
+    --sidebar-accent-foreground: 240 100% 19%;
+    --sidebar-border: 240 20% 90%;
+    --sidebar-ring: 240 100% 19%;
+
+    --gradient-hero: linear-gradient(135deg, hsl(240 100% 19%) 0%, hsl(240 70% 32%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(0 0% 100%) 0%, hsl(240 30% 98%) 100%);
+    --gradient-success: linear-gradient(135deg, hsl(108 76% 26%) 0%, hsl(108 60% 36%) 100%);
+    --gradient-cta: linear-gradient(135deg, hsl(240 100% 19%) 0%, hsl(240 80% 28%) 100%);
+    --gradient-destructive: linear-gradient(135deg, hsl(11 89% 44%) 0%, hsl(11 80% 36%) 100%);
+
+    --shadow-sm: 0 2px 4px 0 hsl(240 45% 12% / 0.03);
+    --shadow-md: 0 4px 12px -2px hsl(240 45% 12% / 0.05), 0 2px 6px -2px hsl(240 45% 12% / 0.04);
+    --shadow-lg: 0 12px 24px -4px hsl(240 45% 12% / 0.07), 0 6px 12px -6px hsl(240 45% 12% / 0.05);
+    --shadow-xl: 0 24px 40px -8px hsl(240 45% 12% / 0.09), 0 10px 16px -10px hsl(240 45% 12% / 0.06);
+    --shadow-glow: 0 0 40px hsl(240 100% 19% / 0.22);
+  }
+
+  .dark {
+    --background: 240 40% 6%;
+    --foreground: 240 20% 98%;
+
+    --card: 240 35% 9%;
+    --card-foreground: 240 20% 98%;
+
+    --popover: 240 35% 9%;
+    --popover-foreground: 240 20% 98%;
+
+    /* Lifted primary for dark contrast */
+    --primary: 240 70% 62%;
+    --primary-foreground: 240 45% 10%;
+
+    --secondary: 240 30% 16%;
+    --secondary-foreground: 240 20% 98%;
+
+    --muted: 240 28% 15%;
+    --muted-foreground: 240 15% 65%;
+
+    --accent: 240 30% 16%;
+    --accent-foreground: 240 70% 72%;
+
+    --highlight: 11 85% 55%;
+    --highlight-foreground: 0 0% 100%;
+
+    --destructive: 11 80% 55%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 108 55% 45%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 240 25% 18%;
+    --input: 240 25% 18%;
+    --ring: 240 70% 62%;
+
+    --sidebar-background: 240 35% 9%;
+    --sidebar-foreground: 240 20% 98%;
+    --sidebar-primary: 240 70% 62%;
+    --sidebar-primary-foreground: 240 45% 10%;
+    --sidebar-accent: 240 30% 16%;
+    --sidebar-accent-foreground: 240 70% 72%;
+    --sidebar-border: 240 25% 18%;
+    --sidebar-ring: 240 70% 62%;
+
+    --gradient-hero: linear-gradient(135deg, hsl(240 70% 40%) 0%, hsl(240 70% 62%) 100%);
+    --gradient-card: linear-gradient(180deg, hsl(240 35% 9%) 0%, hsl(240 40% 6%) 100%);
+    --gradient-success: linear-gradient(135deg, hsl(108 55% 35%) 0%, hsl(108 55% 45%) 100%);
+    --gradient-cta: linear-gradient(135deg, hsl(240 70% 40%) 0%, hsl(240 70% 62%) 100%);
+    --gradient-destructive: linear-gradient(135deg, hsl(11 80% 45%) 0%, hsl(11 80% 55%) 100%);
+
+    --shadow-sm: 0 2px 4px 0 hsl(0 0% 0% / 0.2);
+    --shadow-md: 0 4px 12px -2px hsl(0 0% 0% / 0.3), 0 2px 6px -2px hsl(0 0% 0% / 0.25);
+    --shadow-lg: 0 12px 24px -4px hsl(0 0% 0% / 0.4), 0 6px 12px -6px hsl(0 0% 0% / 0.3);
+    --shadow-xl: 0 24px 40px -8px hsl(0 0% 0% / 0.45), 0 10px 16px -10px hsl(0 0% 0% / 0.35);
+    --shadow-glow: 0 0 40px hsl(240 70% 62% / 0.28);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', system-ui, sans-serif;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+}
+
+@layer components {
+  .hero-gradient {
+    background: var(--gradient-hero);
+  }
+
+  .success-gradient {
+    background: var(--gradient-success);
+  }
+
+  .cta-gradient {
+    background: var(--gradient-cta);
+  }
+
+  .destructive-gradient {
+    background: var(--gradient-destructive);
+  }
+
+  .glass-card {
+    @apply bg-card/80 backdrop-blur-xl border border-border/50;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .glow-effect {
+    box-shadow: var(--shadow-glow);
+  }
+
+  .text-gradient {
+    background: var(--gradient-hero);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+}
+
+@layer utilities {
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+
+  .animate-pulse-slow {
+    animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  .animate-slide-up {
+    animation: slideUp 0.6s ease-out forwards;
+  }
+
+  .animate-fade-in {
+    animation: fadeIn 0.8s ease-out forwards;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-20px); }
+  }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(30px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+}

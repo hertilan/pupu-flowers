@@ -1,0 +1,545 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Auth / platform user ───────────────────────────────────────────
+
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  passwordHash        String
+  name                String
+  phone               String?
+  role                UserRole             @default(USER)
+  avatarUrl           String?
+  isVerified          Boolean              @default(false)
+  isActive            Boolean              @default(true)
+  mfaEnabled          Boolean              @default(false)
+  failedLoginAttempts Int                  @default(0)
+  lockedUntilReset    Boolean              @default(false)
+  lastFailedLoginAt   DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  sessions            Session[]
+  passwordResets      PasswordReset[]
+  otps                AuthOtp[]
+  ownedBusinesses     Business[]           @relation("BusinessOwner")
+  reviewedBusinesses  Business[]           @relation("BusinessReviewer")
+  flowerOrders        FlowerOrder[]
+  flowerBookings      FlowerBooking[]
+  flowerReviews       FlowerReview[]
+  flowerSubscriptions FlowerSubscription[]
+  flowerCarts         FlowerCart[]
+
+  @@map("users")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("password_resets")
+}
+
+model AuthOtp {
+  id        String     @id @default(cuid())
+  userId    String
+  codeHash  String
+  purpose   OtpPurpose
+  expiresAt DateTime
+  used      Boolean    @default(false)
+  createdAt DateTime   @default(now())
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("auth_otps")
+}
+
+// ─── Business / branch ──────────────────────────────────────────────
+
+model Business {
+  id                 String               @id @default(cuid())
+  name               String
+  registrationNumber String?
+  ownerName          String?
+  phone              String?
+  email              String?
+  logoUrl            String?
+  businessTypes      String[]             @default([])
+  defaultCurrency    String               @default("RWF")
+  district           String?
+  sector             String?
+  status             BusinessStatus       @default(PENDING)
+  rejectionReason    String?
+  settings           Json?
+  ownerUserId        String
+  reviewedById       String?
+  reviewedAt         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+  owner              User                 @relation("BusinessOwner", fields: [ownerUserId], references: [id])
+  reviewedBy         User?                @relation("BusinessReviewer", fields: [reviewedById], references: [id])
+  branches           Branch[]
+  roles              Role[]
+  customers          Customer[]
+  staff              StaffProfile[]
+
+  @@index([status])
+  @@index([ownerUserId])
+  @@map("businesses")
+}
+
+model Branch {
+  id             String               @id @default(cuid())
+  businessId     String
+  name           String
+  district       String?
+  sector         String?
+  phone          String?
+  email          String?
+  operatingHours Json?
+  isActive       Boolean              @default(true)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  business       Business             @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  customers      CustomerBranch[]
+
+  @@index([businessId])
+  @@map("branches")
+}
+
+
+model Customer {
+  id         String           @id @default(cuid())
+  businessId String
+  customerId String
+  firstName  String
+  lastName   String?
+  phone      String?
+  email      String?
+  district   String?
+  sector     String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  business   Business         @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  branches   CustomerBranch[]
+
+  @@unique([businessId, customerId])
+  @@index([businessId])
+  @@index([businessId, email])
+  @@index([businessId, phone])
+  @@map("customers")
+}
+
+/// Customers can belong to one or more branches within a business
+model CustomerBranch {
+  id         String   @id @default(cuid())
+  customerId String
+  branchId   String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  branch     Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, branchId])
+  @@index([branchId])
+  @@map("customer_branches")
+}
+
+// ─── Dynamic roles & permissions ────────────────────────────────────
+
+/// Catalog of atomic permissions: resource + action (+ scope)
+model Permission {
+  id          String           @id @default(cuid())
+  resource    String
+  action      PermissionAction
+  scope       PermissionScope  @default(BUSINESS)
+  code        String           @unique
+  label       String
+  description String?
+  createdAt   DateTime         @default(now())
+  roles       RolePermission[]
+
+  @@index([resource])
+  @@map("permissions")
+}
+
+/// System templates (businessId null) or business-specific dynamic roles
+model Role {
+  id          String               @id @default(cuid())
+  businessId  String?
+  tenantKey   String               @default("SYSTEM")
+  key         String
+  name        String
+  description String?
+  isSystem    Boolean              @default(false)
+  isTemplate  Boolean              @default(false)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+  business    Business?            @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+
+  @@unique([tenantKey, key])
+  @@index([businessId])
+  @@map("roles")
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model StaffProfile {
+  id             String             @id @default(cuid())
+  businessId     String
+  name           String
+  email          String
+  isActive       Boolean            @default(true)
+  phone          String?
+  district       String?
+  sector         String?
+  jobTitle       String?
+  employeeNumber String?
+  hireDate       DateTime?
+  employmentType String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  business       Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, email])
+  @@index([businessId])
+  @@map("staff_profiles")
+}
+
+
+model ContactMessage {
+  id           String               @id @default(cuid())
+  name         String
+  email        String
+  subject      String
+  message      String
+  status       ContactMessageStatus @default(UNREAD)
+  replyMessage String?
+  repliedAt    DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@map("contact_messages")
+}
+
+// Commerce uses integer RWF amounts. Stock is available-to-promise inventory.
+model FlowerProduct {
+  id          String @id @default(cuid())
+  slug        String @unique
+  name        String
+  nameRw      String @default("")
+  description String
+  descriptionRw String @default("")
+  image       String
+  price       Int
+  stock       Int @default(0)
+  madeToOrder Boolean @default(false)
+  occasions   String[] @default([])
+  active      Boolean @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  items       FlowerOrderItem[]
+  cartItems   FlowerCartItem[]
+}
+
+model DeliveryZone {
+  id       String @id @default(cuid())
+  name     String @unique
+  charge   Int
+  active   Boolean @default(true)
+}
+
+model FlowerOrder {
+  id             String @id @default(cuid())
+  userId         String
+  user           User @relation(fields: [userId], references: [id])
+  requestKey     String
+  requestHash    String
+  status         FlowerOrderStatus @default(REQUESTED)
+  paymentStatus  FlowerPaymentStatus @default(UNPAID)
+  paymentMethod  String
+  buyerName      String
+  email          String
+  phone          String
+  recipientName  String
+  recipientPhone String
+  address        String
+  zoneName       String
+  deliveryDate   String
+  gift           String @default("")
+  promoCode      String @default("")
+  discountAmount Int @default(0)
+  subtotal       Int
+  deliveryCharge Int
+  total          Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  items          FlowerOrderItem[]
+  updates        FlowerOrderUpdate[]
+  payments       FlowerPayment[]
+  @@unique([userId, requestKey])
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
+
+model FlowerOrderItem {
+  id        String @id @default(cuid())
+  orderId   String
+  productId String
+  name      String
+  price     Int
+  quantity  Int
+  order     FlowerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   FlowerProduct @relation(fields: [productId], references: [id])
+}
+
+model FlowerOrderUpdate {
+  id        String @id @default(cuid())
+  orderId   String
+  status    FlowerOrderStatus
+  message   String
+  createdAt DateTime @default(now())
+  order     FlowerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+}
+
+enum FlowerOrderStatus {
+  REQUESTED
+  CONFIRMED
+  PREPARING
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum FlowerPaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model FlowerPayment {
+  id             String              @id @default(cuid())
+  orderId        String
+  provider       String
+  method         String
+  amount         Int
+  currency       String              @default("RWF")
+  status         FlowerPaymentStatus @default(PENDING)
+  idempotencyKey String
+  providerRef    String?             @unique
+  phone          String              @default("")
+  failureReason  String              @default("")
+  rawResponse    Json?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  order          FlowerOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, idempotencyKey])
+  @@index([orderId, createdAt])
+  @@map("flower_payments")
+}
+
+model FlowerPaymentWebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String
+  eventId     String
+  payloadHash String
+  processedAt DateTime @default(now())
+
+  @@unique([provider, eventId])
+  @@map("flower_payment_webhook_events")
+}
+
+enum FlowerPromoType {
+  PERCENT
+  FIXED
+}
+
+model FlowerPromotion {
+  id             String          @id @default(cuid())
+  code           String          @unique
+  type           FlowerPromoType
+  value          Int
+  minOrderAmount Int             @default(0)
+  maxUses        Int?
+  usedCount      Int             @default(0)
+  expiresAt      DateTime?
+  active         Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@map("flower_promotions")
+}
+
+model FlowerCart {
+  id        String           @id @default(cuid())
+  cartToken String?          @unique
+  userId    String?          @unique
+  user      User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draft     Json?
+  expiresAt DateTime
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  items     FlowerCartItem[]
+
+  @@index([expiresAt])
+  @@map("flower_carts")
+}
+
+model FlowerCartItem {
+  id           String        @id @default(cuid())
+  cartId       String
+  productId    String
+  quantity     Int
+  wrap         String        @default("")
+  presentation String        @default("")
+  cart         FlowerCart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product      FlowerProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+  @@map("flower_cart_items")
+}
+
+model FlowerBooking {
+  id        String @id @default(cuid())
+  userId    String
+  user      User @relation(fields: [userId], references: [id])
+  name      String
+  email     String
+  phone     String
+  date      String
+  timeSlot  String @default("")
+  occasion  String
+  message   String
+  status    String @default("REQUESTED")
+  createdAt DateTime @default(now())
+  @@index([date, status])
+}
+
+model FlowerReview {
+  id        String @id @default(cuid())
+  userId    String @unique
+  user      User @relation(fields: [userId], references: [id])
+  name      String
+  rating    Int
+  message   String
+  approved  Boolean @default(false)
+  createdAt DateTime @default(now())
+}
+
+model FlowerSubscription {
+  id        String @id @default(cuid())
+  userId    String
+  user      User @relation(fields: [userId], references: [id])
+  email     String
+  kind      String
+  planName  String @default("")
+  frequency String @default("")
+  message   String @default("")
+  active    Boolean @default(true)
+  createdAt DateTime @default(now())
+  @@unique([userId, kind])
+}
+
+model FlowerArticle {
+  id        String @id @default(cuid())
+  slug      String @unique
+  title     String
+  titleRw   String @default("")
+  body      String
+  bodyRw    String @default("")
+  kind      String @default("BLOG")
+  published Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model FlowerGalleryItem {
+  id        String   @id @default(cuid())
+  title     String
+  titleRw   String   @default("")
+  category  String   @default("BOUQUET")
+  image     String
+  caption   String   @default("")
+  featured  Boolean  @default(false)
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([published, category])
+  @@map("flower_gallery_items")
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum OtpPurpose {
+  LOGIN_MFA
+  EMAIL_VERIFY
+}
+
+enum ContactMessageStatus {
+  UNREAD
+  READ
+  REPLIED
+}
+
+enum BusinessStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ACTIVE
+  INACTIVE
+}
+
+enum PermissionAction {
+  VIEW
+  CREATE
+  EDIT
+  DELETE
+}
+
+enum PermissionScope {
+  BUSINESS
+  BRANCH
+}

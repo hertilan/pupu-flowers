@@ -1,0 +1,10 @@
+import { PrismaClient } from '@prisma/client';
+import bcrypt from 'bcryptjs';
+if(process.env.DATABASE_URL!=='postgresql://pupu_test@127.0.0.1:55439/pupu_test') throw new Error('Only the isolated test database is allowed.');
+const db=new PrismaClient();
+const passwordHash=await bcrypt.hash('BrowserTest-2026!',10);
+for(const role of ['ADMIN','USER'] as const) await db.user.upsert({where:{email:`${role.toLowerCase()}@browser.example.test`},create:{email:`${role.toLowerCase()}@browser.example.test`,name:`Browser ${role}`,passwordHash,role,isVerified:true},update:{passwordHash,isVerified:true}});
+await db.flowerProduct.upsert({where:{slug:'browser-test-roses'},create:{slug:'browser-test-roses',name:'Browser Test Roses',nameRw:'Indabo zo kugerageza',description:'Isolated browser test product, never production.',descriptionRw:'Indabo zo kugerageza gusa.',image:'/images/pupu-blush.webp',price:25000,stock:20,active:true,occasions:['Birthdays']},update:{stock:20,active:true}});
+await db.deliveryZone.upsert({where:{name:'Browser test zone'},create:{name:'Browser test zone',charge:3000},update:{charge:3000,active:true}});
+await db.$disconnect();
+console.log('Isolated browser fixtures ready.');
