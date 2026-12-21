@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
-import { ArrowUpRight, Flower2, LayoutDashboard, LogOut, Menu, Minus, Plus, Search, ShoppingBag, User, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Flower2, LayoutDashboard, LogOut, Menu, Minus, Plus, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useShop } from './shop-context';
 import { money } from '@/lib/flowers/types';
 import { siteConfig } from '@/config/site.config';
@@ -13,15 +13,132 @@ export const flowerLinks = [
   ['/booking', 'Booking', 'Gufata gahunda'], ['/delivery', 'Delivery Information', 'Kugeza indabo'], ['/about', 'About Us', 'Abo turi'],
   ['/gallery-reviews', 'Gallery & Reviews', 'Amafoto n’ibitekerezo'], ['/blog', 'Blog', 'Amakuru'], ['/contact', 'Contact', 'Twandikire'],
 ] as const;
+function FlagUK() {
+  return (
+    <svg width="18" height="13" viewBox="0 0 60 30" aria-hidden="true" style={{ borderRadius: 2, flexShrink: 0, display: 'block' }}>
+      <clipPath id="uk-clip"><rect width="60" height="30" /></clipPath>
+      <g clipPath="url(#uk-clip)">
+        <rect width="60" height="30" fill="#012169" />
+        <path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" strokeWidth="6" />
+        <path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" strokeWidth="2.5" />
+        <path d="M30,0 v30 M0,15 h60" stroke="#fff" strokeWidth="10" />
+        <path d="M30,0 v30 M0,15 h60" stroke="#C8102E" strokeWidth="6" />
+      </g>
+    </svg>
+  );
+}
+
+function FlagRW() {
+  return (
+    <svg width="18" height="13" viewBox="0 0 60 40" aria-hidden="true" style={{ borderRadius: 2, flexShrink: 0, display: 'block' }}>
+      <rect width="60" height="20" fill="#00A1DE" />
+      <rect y="20" width="60" height="10" fill="#FAD201" />
+      <rect y="30" width="60" height="10" fill="#20603D" />
+      <circle cx="47" cy="10" r="4.2" fill="#E5BE01" />
+    </svg>
+  );
+}
+
 export function ShopLayout({ children }: { children: ReactNode }) {
-  const shop = useShop(); const pathname = usePathname(); const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => { setMenuOpen(false); }, [pathname]);
+  const shop = useShop(); const pathname = usePathname(); const [menuOpen, setMenuOpen] = useState(false); const [langOpen, setLangOpen] = useState(false);
+  const langRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setMenuOpen(false); setLangOpen(false); }, [pathname]);
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      if (langRef.current && !langRef.current.contains(e.target as Node)) setLangOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, []);
   return <div className="flower-home shop-shell">
     <a className="skip-link" href="#main-content">{shop.t('Skip to content', 'Jya ku bikubiyemo')}</a>
-    <div className="fixed-navigation"><div className="announcement">{shop.t('A little love, delivered. · Fresh flowers. Beautiful moments.', 'Urukundo mu ndabo. · Indabo nziza, ibihe byiza.')}</div>
+    <div className="fixed-navigation">
+      <div className="announcement" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingInline: '5%', position: 'relative' }}>
+        <span style={{ flex: 1, textAlign: 'center' }}>{shop.t('A little love, delivered. · Fresh flowers. Beautiful moments.', 'Urukundo mu ndabo. · Indabo nziza, ibihe byiza.')}</span>
+        <div ref={langRef} style={{ position: 'relative', flexShrink: 0 }}>
+          <button
+            type="button"
+            onClick={() => setLangOpen(v => !v)}
+            aria-haspopup="listbox"
+            aria-expanded={langOpen}
+            aria-label={shop.t('Change language', 'Hindura ururimi')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '3px 9px',
+              borderRadius: 999,
+              border: '1px solid rgba(255,255,255,0.35)',
+              background: 'rgba(255,255,255,0.12)',
+              color: '#ffffff',
+              fontSize: 12,
+              fontWeight: 500,
+              cursor: 'pointer',
+            }}
+          >
+            {shop.language === 'rw' ? <FlagRW /> : <FlagUK />}
+            <span>{shop.language === 'rw' ? 'Kinyarwanda' : 'English'}</span>
+            <ChevronDown size={13} />
+          </button>
+          {langOpen && (
+            <div
+              role="listbox"
+              aria-label={shop.t('Select language', 'Hitamo ururimi')}
+              style={{
+                position: 'absolute',
+                right: 0,
+                top: 'calc(100% + 6px)',
+                minWidth: 165,
+                background: '#ffffff',
+                color: '#2a211e',
+                border: '1px solid #eadfd6',
+                borderRadius: 8,
+                boxShadow: '0 10px 28px rgba(0,0,0,0.14)',
+                padding: 4,
+                zIndex: 80,
+              }}
+            >
+              {([
+                { code: 'en', label: 'English', flag: <FlagUK /> },
+                { code: 'rw', label: 'Kinyarwanda', flag: <FlagRW /> },
+              ] as const).map(opt => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  role="option"
+                  aria-selected={shop.language === opt.code}
+                  onClick={() => { shop.setLanguage(opt.code); setLangOpen(false); }}
+                  style={{
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: 0,
+                    background: shop.language === opt.code ? '#f9f2ef' : 'transparent',
+                    color: '#2a211e',
+                    fontSize: 13,
+                    fontWeight: shop.language === opt.code ? 600 : 400,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    {opt.flag}
+                    {opt.label}
+                  </span>
+                  {shop.language === opt.code && <Check size={14} color="#8b1e3f" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
       <header className="site-header"><Link href="/" className="wordmark" aria-label="Pupu Flowers home" style={{ display: 'inline-flex', alignItems: 'center', paddingRight: 0 }}><img src="/brand/pupu-logo.png" alt="Pupu Flowers" style={{ height: 64, width: 'auto', objectFit: 'contain', display: 'block' }} /></Link>
         <nav className="desktop-nav" aria-label="Main navigation">{[flowerLinks[1], flowerLinks[2], flowerLinks[5], flowerLinks[7]].map(([href,en,rw]) => <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined}>{shop.t(en,rw)}</Link>)}</nav>
-        <div className="header-actions"><button className="icon-button" onClick={() => shop.setLanguage(shop.language === 'en' ? 'rw' : 'en')} aria-label={shop.language === 'en' ? 'Hindura ururimi mu Kinyarwanda' : 'Switch to English'}>{shop.language === 'en' ? 'RW' : 'EN'}</button><Link href="/shop?q=" className="icon-button" aria-label="Search flowers"><Search size={20}/></Link>
+        <div className="header-actions"><Link href="/shop?q=" className="icon-button" aria-label="Search flowers"><Search size={20}/></Link>
           <button className="bag-button" ref={shop.bagRef} onClick={() => shop.setCartOpen(true)} aria-label={`Open shopping bag, ${shop.count} items`}><ShoppingBag size={19}/><span className="desktop-bag-label">{shop.t('Bag','Igikapu')}</span><span className="bag-count">{shop.count}</span></button>
           {(shop.user?.role === 'ADMIN' || shop.user?.role === 'SUPER_ADMIN') && (
             <Link href="/dashboard" className="icon-button" aria-label={shop.t('Dashboard', 'Ubuyobozi')} title={shop.t('Dashboard', 'Ubuyobozi')} style={{ width: 'auto', paddingInline: 10, gap: 6, fontSize: 13, fontWeight: 500, color: 'var(--flower-primary)' }}>
