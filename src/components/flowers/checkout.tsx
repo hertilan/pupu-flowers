@@ -1026,7 +1026,7 @@ export function Tracking() {
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState('');
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((silent = false) => {
     if (shop.userLoading) return;
     if (!shop.user) {
       setOrders([]);
@@ -1035,7 +1035,7 @@ export function Tracking() {
       setError('');
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     Promise.all([
       shopRequest<Order[]>('orders'),
@@ -1046,9 +1046,9 @@ export function Tracking() {
         setBookings(nextBookings);
       })
       .catch(err => setError(err.message))
-      .finally(() => setLoading(false));
+      .finally(() => { if (!silent) setLoading(false); });
   }, [shop.user, shop.userLoading]);
-  useEffect(() => { refresh(); }, [refresh, shop.orderUpdateTick]);
+  useEffect(() => { refresh(shop.orderUpdateTick > 0); }, [refresh, shop.orderUpdateTick]);
 
   async function simulateTestPay(orderId: string) {
     setPayingId(orderId);
@@ -1099,7 +1099,7 @@ export function Tracking() {
             <CheckCircle2 size={16} />
             {shop.t('Signed in as', 'Winjiye nka')} {shop.user.name || shop.user.email}
           </span>
-          <button className="text-link" disabled={loading} onClick={refresh}>{shop.t('Refresh updates', 'Reba amakuru mashya')}</button>
+          <button className="text-link" disabled={loading} onClick={() => refresh(false)}>{shop.t('Refresh updates', 'Reba amakuru mashya')}</button>
         </p>
       ) : !shop.userLoading ? (
         <div className="flower-panel" style={{ marginTop: 16 }}>
@@ -1233,24 +1233,23 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
   const [reviewMsg, setReviewMsg] = useState('');
   const [refundReason, setRefundReason] = useState('');
 
-  const loadOrder = () => {
+  const loadOrder = useCallback((silent = false) => {
     if (shop.userLoading) return;
     if (!shop.user) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError('');
     shopRequest<Order>(`orders?id=${encodeURIComponent(orderId)}`)
       .then(setOrder)
       .catch(err => setError(err instanceof Error ? err.message : 'Order not found.'))
-      .finally(() => setLoading(false));
-  };
+      .finally(() => { if (!silent) setLoading(false); });
+  }, [orderId, shop.user, shop.userLoading]);
 
   useEffect(() => {
-    loadOrder();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderId, shop.orderUpdateTick, shop.user?.id, shop.userLoading]);
+    loadOrder(shop.orderUpdateTick > 0);
+  }, [loadOrder, shop.orderUpdateTick]);
 
   async function simulateTestPay() {
     if (!order) return;
@@ -1372,7 +1371,7 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
                 <Link href="/contact" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <Headphones size={15} /> {shop.t('Customer Service', 'Ubufasha')}
                 </Link>
-                <button type="button" className="text-link" onClick={loadOrder} disabled={loading}>
+                <button type="button" className="text-link" onClick={() => loadOrder(false)} disabled={loading}>
                   {shop.t('Refresh updates', 'Reba amakuru mashya')}
                 </button>
               </div>

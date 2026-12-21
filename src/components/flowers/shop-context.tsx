@@ -149,13 +149,18 @@ function useShopState() {
     const startPolling = () => {
       if (pollTimer) return;
       pollTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
         shopRequest<{ products: Product[] }>('catalog')
           .then(data => {
             if (active && data.products.length) setProducts(data.products);
           })
           .catch(() => undefined);
-      }, 30_000);
+        setOrderUpdateTick(t => t + 1);
+      }, 20_000);
     };
+
+    // Always run a lightweight visibility-aware poll so Vercel serverless instances stay in sync.
+    startPolling();
 
     if (typeof EventSource !== 'undefined') {
       es = new EventSource('/api/shop/events');
@@ -177,10 +182,7 @@ function useShopState() {
       es.onerror = () => {
         es?.close();
         es = null;
-        startPolling();
       };
-    } else {
-      startPolling();
     }
 
     return () => {

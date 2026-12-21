@@ -92,3 +92,22 @@ test('SEO JSON-LD builders emit valid Florist and Product RWF schemas',()=>{
   const outStock=buildProductJsonLd({slug:'blush',name:'Blush Muse',description:'Roses',image:'/images/pupu-blush.webp',price:35000,stock:0,madeToOrder:false},'https://www.pupuflowers.com');
   assert.equal(outStock.offers.availability,'https://schema.org/OutOfStock');
 });
+test('isAllowedOrigin permits same-origin and Vercel hostnames while blocking foreign origins',async()=>{
+  const { isAllowedOrigin } = await import('../src/lib/origin');
+  const prevVercel = process.env.VERCEL_URL;
+  process.env.VERCEL_URL = 'pupu-flowers-preview.vercel.app';
+  try {
+    const sameReq = { url: 'https://pupu-flowers.vercel.app/api/shop/orders', nextUrl: { origin: 'https://pupu-flowers.vercel.app' }, headers: new Headers({ origin: 'https://pupu-flowers.vercel.app' }) } as never;
+    const previewReq = { url: 'https://pupu-flowers.vercel.app/api/shop/orders', nextUrl: { origin: 'https://pupu-flowers.vercel.app' }, headers: new Headers({ origin: 'https://pupu-flowers-preview.vercel.app' }) } as never;
+    const badReq = { url: 'https://pupu-flowers.vercel.app/api/shop/orders', nextUrl: { origin: 'https://pupu-flowers.vercel.app' }, headers: new Headers({ origin: 'https://evil.example' }) } as never;
+    const noOriginReq = { url: 'https://pupu-flowers.vercel.app/api/shop/orders', nextUrl: { origin: 'https://pupu-flowers.vercel.app' }, headers: new Headers() } as never;
+    assert.equal(isAllowedOrigin(sameReq, true), true);
+    assert.equal(isAllowedOrigin(previewReq, true), true);
+    assert.equal(isAllowedOrigin(badReq, true), false);
+    assert.equal(isAllowedOrigin(noOriginReq, false), true);
+    assert.equal(isAllowedOrigin(noOriginReq, true), false);
+  } finally {
+    if (prevVercel === undefined) delete process.env.VERCEL_URL;
+    else process.env.VERCEL_URL = prevVercel;
+  }
+});
