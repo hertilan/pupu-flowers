@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { destroySession } from '@/lib/auth-service';
+import { isAllowedOrigin } from '@/lib/origin';
 
 export async function POST(request: NextRequest) {
   try {
@@ -7,7 +8,7 @@ export async function POST(request: NextRequest) {
     const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7) : null;
 
     const cookieToken = request.cookies.get('pupu_session')?.value;
-    if (cookieToken && ![new URL(request.url).origin, process.env.NEXT_PUBLIC_APP_URL].includes(request.headers.get('origin') || '')) return NextResponse.json({ error: 'Invalid request origin' }, { status: 403 });
+    if (cookieToken && !isAllowedOrigin(request, true)) return NextResponse.json({ error: 'Invalid request origin' }, { status: 403 });
     let token = cookieToken || bearer;
     if (!token) {
       try {

@@ -49,8 +49,8 @@ export async function PATCH(request: NextRequest) {
     if (!order) throw new ShopError('Order not found.', 404);
 
     if (parsed.action === 'test-pay') {
-      if (process.env.MANUAL_ORDERING_ENABLED !== 'true' || process.env.NODE_ENV === 'production') {
-        throw new ShopError('Test payment simulation is only available in test mode.', 403);
+      if (process.env.MANUAL_ORDERING_ENABLED !== 'true' || Boolean(process.env.PAYMENT_PROVIDER?.trim())) {
+        throw new ShopError('Test payment simulation is only available when manual ordering is active without a live payment provider.', 403);
       }
       if (order.status === 'CANCELLED') throw new ShopError('Cancelled orders cannot be paid.', 409);
       if (order.paymentStatus === 'PAID') return json(order);

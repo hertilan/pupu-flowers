@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken, JWTPayload } from '@/lib/jwt';
 import { prisma } from '@/lib/prisma';
+import { isAllowedOrigin } from '@/lib/origin';
 
 /**
  * Validates Bearer token + live DB session + active/unlocked user.
@@ -25,9 +26,7 @@ export async function requireAuth(
   }
 
   if (cookieToken && !['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
-    const origin = request.headers.get('origin');
-    const allowed = [new URL(request.url).origin, process.env.NEXT_PUBLIC_APP_URL].filter(Boolean);
-    if (!origin || !allowed.includes(origin)) return { error: NextResponse.json({ error: 'Invalid request origin' }, { status: 403 }) };
+    if (!isAllowedOrigin(request, true)) return { error: NextResponse.json({ error: 'Invalid request origin' }, { status: 403 }) };
   }
   const token = cookieToken || authHeader!.slice(7);
   const payload = verifyToken(token);

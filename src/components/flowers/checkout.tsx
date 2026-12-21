@@ -1,7 +1,7 @@
 'use client';
 import { localLabel } from '@/lib/flowers/locale';
 import Link from 'next/link';
-import { useRef, useState, useEffect, type FormEvent } from 'react';
+import { useCallback, useRef, useState, useEffect, type FormEvent } from 'react';
 import { Calendar, CheckCircle2, Clock, Flower2, Gift, Headphones, Loader2, Lock, MapPin, ShieldCheck, Sparkles, Star, Tag, Truck, User, X } from 'lucide-react';
 import { shopRequest, useShop } from './shop-context';
 import { money } from '@/lib/flowers/types';
@@ -1026,7 +1026,7 @@ export function Tracking() {
   const [loading, setLoading] = useState(true);
   const [payingId, setPayingId] = useState('');
 
-  const refresh = () => {
+  const refresh = useCallback(() => {
     if (shop.userLoading) return;
     if (!shop.user) {
       setOrders([]);
@@ -1047,8 +1047,8 @@ export function Tracking() {
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
-  };
-  useEffect(() => { refresh(); }, [shop.orderUpdateTick, shop.user?.id, shop.userLoading]);
+  }, [shop.user, shop.userLoading]);
+  useEffect(() => { refresh(); }, [refresh, shop.orderUpdateTick]);
 
   async function simulateTestPay(orderId: string) {
     setPayingId(orderId);
