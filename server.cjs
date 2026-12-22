@@ -13,6 +13,19 @@ for (const candidate of [
   } catch { /* Ignore missing candidate */ }
 }
 
+function ensureReadableDir(dir) {
+  try {
+    fs.chmodSync(dir, 0o755);
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) ensureReadableDir(full);
+      else fs.chmodSync(full, 0o644);
+    }
+  } catch { /* Ignore if already readable or missing */ }
+}
+
+ensureReadableDir(path.join(__dirname, '.next'));
+
 const next = require('next');
 const port = Number(process.env.PORT || 3000);
 const hostname = process.env.HOSTNAME || '127.0.0.1';
