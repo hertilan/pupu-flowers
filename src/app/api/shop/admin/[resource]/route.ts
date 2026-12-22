@@ -68,7 +68,7 @@ export async function GET(request: NextRequest, context: Context) {
       const productMap = new Map<string, { name: string; quantity: number; revenue: number }>();
       const occasionMap = new Map<string, number>();
       const monthMap = new Map<string, { month: string; orders: number; revenue: number }>();
-      const productOccasions = new Map(allProducts.map(p => [p.id, p.occasions]));
+      const productOccasions = new Map(allProducts.map(p => [p.id, Array.isArray(p.occasions) ? (p.occasions as string[]) : []]));
 
       for (const o of paidOrdersList) {
         const isPaid = o.paymentStatus === 'PAID';

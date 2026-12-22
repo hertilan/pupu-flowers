@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -41,7 +41,7 @@ model User {
 
 model Session {
   id           String   @id @default(cuid())
-  sessionToken String   @unique
+  sessionToken String   @unique @db.VarChar(512)
   userId       String
   expires      DateTime
   createdAt    DateTime @default(now())
@@ -90,7 +90,7 @@ model Business {
   phone              String?
   email              String?
   logoUrl            String?
-  businessTypes      String[]             @default([])
+  businessTypes      Json?
   defaultCurrency    String               @default("RWF")
   district           String?
   sector             String?
@@ -260,18 +260,18 @@ model ContactMessage {
 
 // Commerce uses integer RWF amounts. Stock is available-to-promise inventory.
 model FlowerProduct {
-  id          String @id @default(cuid())
-  slug        String @unique
-  name        String
-  nameRw      String @default("")
-  description String
-  descriptionRw String @default("")
-  image       String
-  price       Int
-  stock       Int @default(0)
-  madeToOrder Boolean @default(false)
-  occasions   String[] @default([])
-  active      Boolean @default(false)
+  id            String @id @default(cuid())
+  slug          String @unique
+  name          String
+  nameRw        String @default("")
+  description   String @db.Text
+  descriptionRw String @db.Text
+  image         String @db.VarChar(2000)
+  price         Int
+  stock         Int @default(0)
+  madeToOrder   Boolean @default(false)
+  occasions     Json
+  active        Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   items       FlowerOrderItem[]
@@ -299,10 +299,10 @@ model FlowerOrder {
   phone          String
   recipientName  String
   recipientPhone String
-  address        String
+  address        String @db.VarChar(500)
   zoneName       String
   deliveryDate   String
-  gift           String @default("")
+  gift           String @db.VarChar(500) @default("")
   promoCode      String @default("")
   discountAmount Int @default(0)
   subtotal       Int
@@ -333,7 +333,7 @@ model FlowerOrderUpdate {
   id        String @id @default(cuid())
   orderId   String
   status    FlowerOrderStatus
-  message   String
+  message   String @db.VarChar(1000)
   createdAt DateTime @default(now())
   order     FlowerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
@@ -448,7 +448,7 @@ model FlowerBooking {
   date      String
   timeSlot  String @default("")
   occasion  String
-  message   String
+  message   String @db.Text
   status    String @default("REQUESTED")
   createdAt DateTime @default(now())
   @@index([date, status])
@@ -460,7 +460,7 @@ model FlowerReview {
   user      User @relation(fields: [userId], references: [id])
   name      String
   rating    Int
-  message   String
+  message   String @db.Text
   approved  Boolean @default(false)
   createdAt DateTime @default(now())
 }
@@ -473,7 +473,7 @@ model FlowerSubscription {
   kind      String
   planName  String @default("")
   frequency String @default("")
-  message   String @default("")
+  message   String @db.VarChar(1000) @default("")
   active    Boolean @default(true)
   createdAt DateTime @default(now())
   @@unique([userId, kind])
@@ -484,8 +484,8 @@ model FlowerArticle {
   slug      String @unique
   title     String
   titleRw   String @default("")
-  body      String
-  bodyRw    String @default("")
+  body      String @db.LongText
+  bodyRw    String? @db.LongText
   kind      String @default("BLOG")
   published Boolean @default(false)
   createdAt DateTime @default(now())
@@ -497,8 +497,8 @@ model FlowerGalleryItem {
   title     String
   titleRw   String   @default("")
   category  String   @default("BOUQUET")
-  image     String
-  caption   String   @default("")
+  image     String   @db.VarChar(2000)
+  caption   String   @db.VarChar(500) @default("")
   featured  Boolean  @default(false)
   published Boolean  @default(true)
   createdAt DateTime @default(now())

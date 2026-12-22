@@ -13,7 +13,7 @@ const { NextRequest }=await import('next/server');
 const fixture=randomUUID();
 const user=await prisma.user.create({data:{email:`${fixture}@example.test`,name:'Test Buyer',passwordHash:'test-only',isVerified:true}});
 const zone=await prisma.deliveryZone.create({data:{name:fixture,charge:3000}});
-const makeProduct=(stock:number)=>prisma.flowerProduct.create({data:{slug:randomUUID(),name:'Test roses',description:'Test only',image:'/images/pupu-blush.webp',price:25000,stock,active:true}});
+const makeProduct=(stock:number)=>prisma.flowerProduct.create({data:{slug:randomUUID(),name:'Test roses',description:'Test only',descriptionRw:'',occasions:[],image:'/images/pupu-blush.webp',price:25000,stock,active:true}});
 const request=(productId:string,quantity=1)=>({requestKey:randomUUID(),items:[{productId,quantity}],buyerName:'Test Buyer',email:user.email,phone:'+250780000000',recipientName:'Recipient',recipientPhone:'+250780000001',address:'Test street Kigali',zoneId:zone.id,deliveryDate:new Date(Date.now()+86400000*3).toISOString().slice(0,10),gift:'Thank you',paymentMethod:'MANUAL'});
 test.after(async()=>{await prisma.$disconnect();});
 test('simultaneous buyers cannot oversell the last arrangement',async()=>{
