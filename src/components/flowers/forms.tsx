@@ -273,15 +273,27 @@ export function PublishedContent({ kind }: { kind: 'articles' | 'reviews' | 'off
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const cacheKey = `pupu-content-${kind}`;
+    let hadCache = false;
+    try {
+      const cached = sessionStorage.getItem(cacheKey);
+      if (cached) {
+        setEntries(JSON.parse(cached) as (Article | Review)[]);
+        setLoading(false);
+        hadCache = true;
+      }
+    } catch { /* Ignore cache errors */ }
+    if (!hadCache) setLoading(true);
     shopRequest<(Article | Review)[]>(`engagement/${kind === 'offers' ? 'articles' : kind}`)
       .then(data => {
         if (active) {
-          setEntries(data.filter(item => !('kind' in item) || item.kind === (kind === 'offers' ? 'OFFER' : 'BLOG')));
+          const filtered = data.filter(item => !('kind' in item) || item.kind === (kind === 'offers' ? 'OFFER' : 'BLOG'));
+          setEntries(filtered);
+          try { sessionStorage.setItem(cacheKey, JSON.stringify(filtered)); } catch { /* Ignore */ }
         }
       })
       .catch(() => {
-        if (active) setError('Content is temporarily unavailable. Please try again later.');
+        if (active && !hadCache) setError('Content is temporarily unavailable. Please try again later.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -289,7 +301,7 @@ export function PublishedContent({ kind }: { kind: 'articles' | 'reviews' | 'off
     return () => { active = false; };
   }, [kind]);
 
-  if (loading) return <p role="status">{shop.t('Loading…', 'Birimo kuza…')}</p>;
+  if (loading && !entries.length) return <div aria-busy="true" style={{ minHeight: 80 }} />;
   if (error) return <p role="alert">{error}</p>;
   return (
     <>

@@ -55,6 +55,7 @@ export function Checkout() {
   const [promoError, setPromoError] = useState('');
   const [promoBusy, setPromoBusy] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'MANUAL' | 'MOMO' | 'AIRTEL' | 'CARD'>('MANUAL');
+  const [paymentPhone, setPaymentPhone] = useState('');
   const [paymentInfo, setPaymentInfo] = useState<{ status: string; instructions?: string; redirectUrl?: string } | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
 
@@ -271,7 +272,7 @@ export function Checkout() {
           orderId: created.id,
           method: paymentMethod,
           idempotencyKey: crypto.randomUUID(),
-          phone: phone.trim(),
+          phone: (paymentPhone || phone).trim(),
         });
         setPaymentInfo({
           status: payRes.status,
@@ -767,9 +768,17 @@ export function Checkout() {
 
               {(['MOMO', 'AIRTEL', 'CARD'] as const).map(method => {
                 const enabled = shop.onlinePayments;
+                const badge =
+                  method === 'MOMO' ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '2px 8px', borderRadius: 4, background: '#ffcc00', color: '#1b1917', fontWeight: 800, fontSize: 11, letterSpacing: '0.03em' }}>MTN MoMo</span>
+                  ) : method === 'AIRTEL' ? (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '2px 8px', borderRadius: 4, background: '#e40000', color: '#ffffff', fontWeight: 800, fontSize: 11, letterSpacing: '0.03em' }}>airtel money</span>
+                  ) : (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '2px 8px', borderRadius: 4, background: '#1e293b', color: '#ffffff', fontWeight: 700, fontSize: 11, letterSpacing: '0.03em' }}>VISA / MC</span>
+                  );
                 const label =
                   method === 'MOMO'
-                    ? 'MTN MoMo'
+                    ? 'MTN Mobile Money'
                     : method === 'AIRTEL'
                       ? 'Airtel Money'
                       : shop.t('Bank Card', 'Ikarita ya banki');
@@ -777,7 +786,7 @@ export function Checkout() {
                   <label
                     key={method}
                     className={`payment-option ${paymentMethod === method ? 'selected' : ''}`}
-                    style={!enabled ? { opacity: 0.6, cursor: 'not-allowed' } : undefined}
+                    style={!enabled ? { opacity: 0.65, cursor: 'not-allowed' } : undefined}
                   >
                     <input
                       type="radio"
@@ -788,16 +797,45 @@ export function Checkout() {
                       onChange={() => setPaymentMethod(method)}
                     />
                     <span>
-                      {label}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        {badge}
+                        <span>{label}</span>
+                      </span>
                       <small>
                         {enabled
-                          ? shop.t('Verified online payment', 'Kwishyura kuri interineti')
-                          : shop.t('Coming soon · Arranged on confirmation', 'Bizatangira vuba')}
+                          ? shop.t('Instant verified payment', 'Kwishyura ako kanya')
+                          : shop.t('Disabled · Coming soon', 'Ntibiratangira · Vuba')}
                       </small>
                     </span>
                   </label>
                 );
               })}
+            </div>
+
+            <div style={{ marginTop: 16, padding: '16px 18px', borderRadius: 6, border: '1px solid var(--flower-border)', background: 'var(--flower-muted)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                <strong style={{ fontSize: 14 }}>{shop.t('Mobile Money & Card Details', 'Amakuru yo kwishyura')}</strong>
+                <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                  <span style={{ padding: '2px 7px', borderRadius: 4, background: '#ffcc00', color: '#1b1917', fontWeight: 800, fontSize: 10 }}>MTN</span>
+                  <span style={{ padding: '2px 7px', borderRadius: 4, background: '#e40000', color: '#ffffff', fontWeight: 800, fontSize: 10 }}>AIRTEL</span>
+                  <span style={{ padding: '2px 7px', borderRadius: 4, background: '#1e293b', color: '#ffffff', fontWeight: 700, fontSize: 10 }}>CARD</span>
+                </div>
+              </div>
+              <label className="checkout-field" style={{ marginBottom: 6 }}>
+                <span>{shop.t('Mobile Money Phone Number (MTN / Airtel)', 'Nimero ya Mobile Money (MTN / Airtel)')}</span>
+                <input
+                  type="tel"
+                  placeholder="+250 78X XXX XXX"
+                  value={paymentPhone}
+                  onChange={e => setPaymentPhone(e.target.value)}
+                  disabled={!shop.onlinePayments || (paymentMethod !== 'MOMO' && paymentMethod !== 'AIRTEL')}
+                />
+              </label>
+              <small style={{ color: 'var(--flower-ink-soft)', display: 'block', fontSize: 12.5 }}>
+                {shop.onlinePayments
+                  ? shop.t('Enter the Mobile Money number that will receive the payment prompt.', 'Andika nimero ya telefoni izahabwa ubutumwa bwo kwishyura.')
+                  : shop.t('Online MoMo & Airtel prompts are currently disabled until merchant credentials are activated. Use "Confirm & arrange payment" above.', 'Kwishyura na MoMo cyangwa Airtel biracyafunze. Koresha "Emeza ubusabe ubone kwishyura".')}
+              </small>
             </div>
           </fieldset>
 
@@ -1024,7 +1062,6 @@ export function Tracking() {
   const [activeTab, setActiveTab] = useState<OrderFilterTab>('all');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
-  const [payingId, setPayingId] = useState('');
 
   const refresh = useCallback((silent = false) => {
     if (shop.userLoading) return;
@@ -1049,19 +1086,6 @@ export function Tracking() {
       .finally(() => { if (!silent) setLoading(false); });
   }, [shop.user, shop.userLoading]);
   useEffect(() => { refresh(shop.orderUpdateTick > 0); }, [refresh, shop.orderUpdateTick]);
-
-  async function simulateTestPay(orderId: string) {
-    setPayingId(orderId);
-    setError('');
-    try {
-      await shopRequest<Order>('orders', { action: 'test-pay', orderId }, 'PATCH');
-      refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to simulate payment.');
-    } finally {
-      setPayingId('');
-    }
-  }
 
   const counts = {
     all: orders.length,
@@ -1128,7 +1152,7 @@ export function Tracking() {
         </div>
       )}
 
-      {(shop.userLoading || loading) && <p role="status">{shop.t('Loading…', 'Birimo kuza…')}</p>}
+      {(shop.userLoading || loading) && !orders.length && <div aria-busy="true" style={{ minHeight: 40 }} />}
       <p role="alert" className="flower-error">{error}</p>
 
       {shop.user && !loading && activeTab !== 'bookings' && (
@@ -1170,18 +1194,6 @@ export function Tracking() {
                       <Link href={`/tracking/${o.id}`} className="primary-button" style={{ padding: '8px 16px', fontSize: 13 }}>
                         {shop.t('Track Order', 'Kurikirana')} →
                       </Link>
-                      {o.status !== 'CANCELLED' && o.paymentStatus !== 'PAID' && shop.manualOrdering && (
-                        <button
-                          type="button"
-                          className="flower-chip"
-                          disabled={payingId === o.id}
-                          onClick={() => void simulateTestPay(o.id)}
-                        >
-                          {payingId === o.id
-                            ? shop.t('Processing…', 'Birimo gutunganywa…')
-                            : shop.t('Pay Now (Test Mode)', 'Ishyura (Igerageza)')}
-                        </button>
-                      )}
                       {o.status === 'DELIVERED' && (
                         <Link href={`/tracking/${o.id}#post-delivery`} className="text-link" style={{ fontSize: 13 }}>
                           {shop.t('Leave Feedback / Claim Refund', 'Tanga igitekerezo / Saba gusubizwa')}
@@ -1250,22 +1262,6 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
   useEffect(() => {
     loadOrder(shop.orderUpdateTick > 0);
   }, [loadOrder, shop.orderUpdateTick]);
-
-  async function simulateTestPay() {
-    if (!order) return;
-    setActionBusy(true);
-    setError('');
-    setActionNotice('');
-    try {
-      const updated = await shopRequest<Order>('orders', { action: 'test-pay', orderId: order.id }, 'PATCH');
-      setOrder(updated);
-      setActionNotice(shop.t('Payment confirmed (Test Mode). Your order is now queued for preparation.', 'Kwishyura kwemejwe (Igerageza).'));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to simulate payment.');
-    } finally {
-      setActionBusy(false);
-    }
-  }
 
   async function verifyOrRetry() {
     if (!order) return;
@@ -1356,7 +1352,7 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
         <span>#{orderId}</span>
       </nav>
 
-      {(shop.userLoading || loading) && <p role="status" style={{ maxWidth: 920, margin: '0 auto' }}>{shop.t('Loading order tracking…', 'Birimo kuza…')}</p>}
+      {(shop.userLoading || loading) && !order && <div aria-busy="true" style={{ maxWidth: 920, margin: '0 auto', minHeight: 80 }} />}
       {error && <p role="alert" className="flower-error" style={{ maxWidth: 920, margin: '0 auto 12px' }}>{error}</p>}
       {actionNotice && <p role="status" className="flower-success" style={{ maxWidth: 920, margin: '0 auto 12px' }}>{actionNotice}</p>}
 
@@ -1393,20 +1389,17 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
               <div style={{ margin: '8px 28px 16px', padding: '14px 18px', background: '#fef9ec', border: '1px solid #f3e2b3', borderRadius: 6, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <span style={{ fontSize: 14 }}>
                   <strong>{shop.t('Payment Pending', 'Kwishyura biracyategereje')}:</strong>{' '}
-                  {shop.t('Complete payment to move your bouquet into preparation.', 'Ishyura kugira ngo indabo zawe zitangire gutegurwa.')}
+                  {shop.onlinePayments
+                    ? shop.t('Complete payment to move your bouquet into preparation.', 'Ishyura kugira ngo indabo zawe zitangire gutegurwa.')
+                    : shop.t('Our Kigali team will confirm your payment details shortly.', 'Ikipe yacu i Kigali izakwemeza ibyo kwishyura vuba.')}
                 </span>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                  {shop.manualOrdering && (
-                    <button type="button" className="primary-button" style={{ padding: '8px 16px', fontSize: 13 }} disabled={actionBusy} onClick={() => void simulateTestPay()}>
-                      {actionBusy ? shop.t('Processing…', 'Birimo gutunganywa…') : shop.t('Pay Now (Test Mode)', 'Ishyura (Igerageza)')}
-                    </button>
-                  )}
-                  {shop.onlinePayments && (
+                {shop.onlinePayments && (
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <button type="button" className="flower-chip" disabled={actionBusy} onClick={() => void verifyOrRetry()}>
                       {order.paymentStatus === 'PENDING' ? shop.t('Verify Payment', 'Suzuma ko byishyuwe') : shop.t('Pay Online', 'Ishyura kuri interineti')}
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             )}
 

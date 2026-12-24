@@ -110,7 +110,7 @@ export async function POST(request: NextRequest) {
 
     const updated = await loadSerializedCart(cart.id);
     const response = json(updated);
-    if (newCartToken) setCartCookie(response, newCartToken);
+    if (newCartToken) setCartCookie(response, newCartToken, request);
     return response;
   } catch (error) {
     return shopError(error);

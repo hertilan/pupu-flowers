@@ -151,20 +151,27 @@ export async function getOptionalUserId(request: NextRequest): Promise<string | 
   return session.userId;
 }
 
-export function setCartCookie(response: NextResponse, cartToken: string) {
+function isHttpsRequest(request?: NextRequest): boolean {
+  if (!request) return process.env.NODE_ENV === 'production';
+  const proto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim();
+  if (proto) return proto === 'https';
+  return request.nextUrl?.protocol === 'https:';
+}
+
+export function setCartCookie(response: NextResponse, cartToken: string, request?: NextRequest) {
   response.cookies.set(CART_COOKIE_NAME, cartToken, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttpsRequest(request),
     sameSite: 'lax',
     path: '/',
     maxAge: CART_TTL_DAYS * 86400,
   });
 }
 
-export function clearCartCookie(response: NextResponse) {
+export function clearCartCookie(response: NextResponse, request?: NextRequest) {
   response.cookies.set(CART_COOKIE_NAME, '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
+    secure: isHttpsRequest(request),
     sameSite: 'lax',
     path: '/',
     maxAge: 0,

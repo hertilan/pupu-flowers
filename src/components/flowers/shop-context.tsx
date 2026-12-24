@@ -57,7 +57,13 @@ function useShopState() {
   const [userLoading, setUserLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
-    setUserLoading(true);
+    try {
+      const cached = sessionStorage.getItem('pupu-user-v1');
+      if (cached) {
+        setUser(JSON.parse(cached) as ShopUser);
+        setUserLoading(false);
+      }
+    } catch { /* Ignore cache errors */ }
     try {
       const token = apiClient.getToken();
       const res = await fetch('/api/profile', {
@@ -67,10 +73,16 @@ function useShopState() {
       });
       if (!res.ok) {
         setUser(null);
+        try { sessionStorage.removeItem('pupu-user-v1'); } catch { /* Ignore */ }
         return;
       }
       const body = await res.json();
-      setUser(body?.success && body?.data ? body.data : null);
+      const nextUser = body?.success && body?.data ? (body.data as ShopUser) : null;
+      setUser(nextUser);
+      try {
+        if (nextUser) sessionStorage.setItem('pupu-user-v1', JSON.stringify(nextUser));
+        else sessionStorage.removeItem('pupu-user-v1');
+      } catch { /* Ignore */ }
     } catch {
       setUser(null);
     } finally {
@@ -107,13 +119,11 @@ function useShopState() {
         if (data.items.length > 0) {
           setLines(data.items);
           setDraft(data.draft);
-          try { localStorage.removeItem('pupu-cart-v1'); } catch { /* Ignore */ }
         } else if (legacyLines.length > 0) {
           const synced = await shopRequest<ServerCartResponse>('cart', { action: 'sync', items: legacyLines });
           if (!active) return;
           setLines(synced.items);
           setDraft(synced.draft ?? data.draft);
-          try { localStorage.removeItem('pupu-cart-v1'); } catch { /* Ignore */ }
         } else {
           setLines([]);
           setDraft(data.draft);
@@ -137,13 +147,46 @@ function useShopState() {
   }, [language, hydrated]);
 
   useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem('pupu-cart-v1', JSON.stringify(lines));
+    } catch { /* Optional backup */ }
+  }, [lines, hydrated]);
+
+  useEffect(() => {
     let active = true;
+    try {
+      const cached = sessionStorage.getItem('pupu-catalog-v1');
+      if (cached) {
+        const parsed = JSON.parse(cached) as { products?: Product[]; zones?: Zone[]; manualOrdering?: boolean; onlinePayments?: boolean };
+        if (Array.isArray(parsed.products) && parsed.products.length) {
+          setProducts(parsed.products);
+          setZones(Array.isArray(parsed.zones) ? parsed.zones : []);
+          setManualOrdering(Boolean(parsed.manualOrdering));
+          setOnlinePayments(Boolean(parsed.onlinePayments));
+          setLoading(false);
+        }
+      }
+    } catch { /* Ignore cache errors */ }
+
     shopRequest<{ products: Product[]; zones: Zone[]; manualOrdering: boolean; onlinePayments?: boolean }>('catalog').then(data => {
       if (!active) return;
-      setProducts(data.products.length ? data.products : previewProducts); setZones(data.zones); setManualOrdering(data.manualOrdering); setOnlinePayments(Boolean(data.onlinePayments));
+      const nextProducts = data.products.length ? data.products : previewProducts;
+      setProducts(nextProducts);
+      setZones(data.zones);
+      setManualOrdering(data.manualOrdering);
+      setOnlinePayments(Boolean(data.onlinePayments));
+      try {
+        sessionStorage.setItem('pupu-catalog-v1', JSON.stringify({
+          products: nextProducts,
+          zones: data.zones,
+          manualOrdering: data.manualOrdering,
+          onlinePayments: Boolean(data.onlinePayments),
+        }));
+      } catch { /* Ignore storage quota */ }
     }).catch(() => { if (active) setCatalogError('Our live collection is temporarily unavailable. These arrangements are inspiration only.'); }).finally(() => { if (active) setLoading(false); });
 
-    // Real-time SSE listener with automatic polling fallback for shared cPanel hosting.
+    // Real-time SSE listener with gentle fallback only when SSE fails.
     let es: EventSource | null = null;
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     const startPolling = () => {
@@ -155,12 +198,8 @@ function useShopState() {
             if (active && data.products.length) setProducts(data.products);
           })
           .catch(() => undefined);
-        setOrderUpdateTick(t => t + 1);
-      }, 20_000);
+      }, 60_000);
     };
-
-    // Always run a lightweight visibility-aware poll so Vercel serverless instances stay in sync.
-    startPolling();
 
     if (typeof EventSource !== 'undefined') {
       es = new EventSource('/api/shop/events');
@@ -182,6 +221,7 @@ function useShopState() {
       es.onerror = () => {
         es?.close();
         es = null;
+        startPolling();
       };
     }
 
