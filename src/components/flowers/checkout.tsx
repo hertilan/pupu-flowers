@@ -774,8 +774,8 @@ export function Checkout() {
                   onChange={() => setPaymentMethod('MANUAL')}
                 />
                 <span>
-                  {shop.t('Confirm & arrange payment', 'Emeza ubusabe ubone kwishyura')}
-                  <small>{shop.t('Unpaid request · Confirmed by our Kigali team', 'Nta mafaranga ahita avaho')}</small>
+                  {shop.t('Order Now, Pay Later', 'Fata indabo ubu, wishyure nyuma')}
+                  <small>{shop.t('Reserve your bouquet and pay after', 'Fata indabo ubu, wishyure nyuma')}</small>
                 </span>
               </label>
 
