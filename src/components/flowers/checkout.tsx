@@ -26,7 +26,7 @@ type Order = {
   updates: { id: string; status: string; message: string; createdAt: string }[];
 };
 
-type FieldErrors = Partial<Record<'buyerName' | 'email' | 'phone' | 'recipientName' | 'recipientPhone' | 'address' | 'zoneId' | 'deliveryDate' | 'terms', string>>;
+type FieldErrors = Partial<Record<'buyerName' | 'email' | 'phone' | 'recipientName' | 'recipientPhone' | 'address' | 'zoneId' | 'deliveryDate' | 'paymentPhone' | 'cardFields' | 'terms', string>>;
 
 const TIME_SLOTS = [
   { id: 'Morning (09:00–12:00)', labelEn: 'Morning', labelRw: 'Mu gitondo', hours: '09:00 – 12:00' },
@@ -56,6 +56,10 @@ export function Checkout() {
   const [promoBusy, setPromoBusy] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<'MANUAL' | 'MOMO' | 'AIRTEL' | 'CARD'>('MANUAL');
   const [paymentPhone, setPaymentPhone] = useState('');
+  const [cardHolder, setCardHolder] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
   const [paymentInfo, setPaymentInfo] = useState<{ status: string; instructions?: string; redirectUrl?: string } | null>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
 
@@ -198,6 +202,15 @@ export function Checkout() {
         'Iyi tariki ntishoboka. Hitamo ejo cyangwa indi tariki iri imbere.'
       );
     }
+    if ((paymentMethod === 'MOMO' || paymentMethod === 'AIRTEL') && !phonePattern.test((paymentPhone || phone).trim())) {
+      next.paymentPhone = shop.t('Enter a valid Mobile Money phone number.', 'Andika nimero ya Mobile Money ikwiye.');
+    }
+    if (paymentMethod === 'CARD') {
+      const digits = cardNumber.replace(/\s+/g, '');
+      if (cardHolder.trim().length < 2 || digits.length < 12 || !/^\d{2}\/\d{2}$/.test(cardExpiry.trim()) || cardCvc.trim().length < 3) {
+        next.cardFields = shop.t('Enter valid cardholder name, card number, MM/YY expiry, and CVC.', 'Uzuza amakuru y’ikarita ya banki neza.');
+      }
+    }
     if (!termsAccepted) next.terms = shop.t('Please confirm you have read the terms and privacy information.', 'Emeza ko wasomye amabwiriza.');
     return next;
   };
@@ -264,7 +277,7 @@ export function Checkout() {
         paymentMethod,
       });
 
-      if (paymentMethod === 'MANUAL') {
+      if (paymentMethod === 'MANUAL' || !shop.onlinePayments) {
         setOrder(created);
         shop.clear();
       } else {
@@ -767,7 +780,7 @@ export function Checkout() {
               </label>
 
               {(['MOMO', 'AIRTEL', 'CARD'] as const).map(method => {
-                const enabled = shop.onlinePayments;
+                const enabled = shop.onlinePayments || shop.manualOrdering;
                 const badge =
                   method === 'MOMO' ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: '2px 8px', borderRadius: 4, background: '#ffcc00', color: '#1b1917', fontWeight: 800, fontSize: 11, letterSpacing: '0.03em' }}>MTN MoMo</span>
@@ -802,9 +815,9 @@ export function Checkout() {
                         <span>{label}</span>
                       </span>
                       <small>
-                        {enabled
+                        {shop.onlinePayments
                           ? shop.t('Instant verified payment', 'Kwishyura ako kanya')
-                          : shop.t('Disabled · Coming soon', 'Ntibiratangira · Vuba')}
+                          : shop.t('Available · Confirmed with our studio', 'Birakora · Byemezwa n’ikipe yacu')}
                       </small>
                     </span>
                   </label>
@@ -812,31 +825,62 @@ export function Checkout() {
               })}
             </div>
 
-            <div style={{ marginTop: 16, padding: '16px 18px', borderRadius: 6, border: '1px solid var(--flower-border)', background: 'var(--flower-muted)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-                <strong style={{ fontSize: 14 }}>{shop.t('Mobile Money & Card Details', 'Amakuru yo kwishyura')}</strong>
-                <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                  <span style={{ padding: '2px 7px', borderRadius: 4, background: '#ffcc00', color: '#1b1917', fontWeight: 800, fontSize: 10 }}>MTN</span>
-                  <span style={{ padding: '2px 7px', borderRadius: 4, background: '#e40000', color: '#ffffff', fontWeight: 800, fontSize: 10 }}>AIRTEL</span>
-                  <span style={{ padding: '2px 7px', borderRadius: 4, background: '#1e293b', color: '#ffffff', fontWeight: 700, fontSize: 10 }}>CARD</span>
+            {(paymentMethod === 'MOMO' || paymentMethod === 'AIRTEL') && (
+              <div style={{ marginTop: 16, padding: '16px 18px', borderRadius: 6, border: '1px solid var(--flower-border)', background: 'var(--flower-muted)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                  <strong style={{ fontSize: 14 }}>
+                    {paymentMethod === 'MOMO' ? 'MTN Mobile Money' : 'Airtel Money'}
+                  </strong>
+                  <span style={{ padding: '2px 8px', borderRadius: 4, background: paymentMethod === 'MOMO' ? '#ffcc00' : '#e40000', color: paymentMethod === 'MOMO' ? '#1b1917' : '#ffffff', fontWeight: 800, fontSize: 11 }}>
+                    {paymentMethod === 'MOMO' ? 'MTN MoMo' : 'airtel money'}
+                  </span>
                 </div>
+                <label className="checkout-field" style={{ marginBottom: 6 }}>
+                  <span>{shop.t('Mobile Money Phone Number', 'Nimero ya Mobile Money')}</span>
+                  <input
+                    type="tel"
+                    placeholder="+250 78X XXX XXX"
+                    value={paymentPhone}
+                    onChange={e => { setPaymentPhone(e.target.value); setFieldErrors(prev => ({ ...prev, paymentPhone: undefined })); }}
+                    aria-invalid={Boolean(fieldErrors.paymentPhone)}
+                  />
+                  {fieldErrors.paymentPhone && <small className="field-error" role="alert">{fieldErrors.paymentPhone}</small>}
+                </label>
+                <small style={{ color: 'var(--flower-ink-soft)', display: 'block', fontSize: 12.5 }}>
+                  {shop.onlinePayments
+                    ? shop.t('You will receive a payment prompt on this number.', 'Uzahabwa ubutumwa bwo kwishyura kuri iyi nimero.')
+                    : shop.t('Your order will be placed with this Mobile Money number for confirmation.', 'Iri tumiza rirakomeza rikoreshe iyi nimero ya Mobile Money.')}
+                </small>
               </div>
-              <label className="checkout-field" style={{ marginBottom: 6 }}>
-                <span>{shop.t('Mobile Money Phone Number (MTN / Airtel)', 'Nimero ya Mobile Money (MTN / Airtel)')}</span>
-                <input
-                  type="tel"
-                  placeholder="+250 78X XXX XXX"
-                  value={paymentPhone}
-                  onChange={e => setPaymentPhone(e.target.value)}
-                  disabled={!shop.onlinePayments || (paymentMethod !== 'MOMO' && paymentMethod !== 'AIRTEL')}
-                />
-              </label>
-              <small style={{ color: 'var(--flower-ink-soft)', display: 'block', fontSize: 12.5 }}>
-                {shop.onlinePayments
-                  ? shop.t('Enter the Mobile Money number that will receive the payment prompt.', 'Andika nimero ya telefoni izahabwa ubutumwa bwo kwishyura.')
-                  : shop.t('Online MoMo & Airtel prompts are currently disabled until merchant credentials are activated. Use "Confirm & arrange payment" above.', 'Kwishyura na MoMo cyangwa Airtel biracyafunze. Koresha "Emeza ubusabe ubone kwishyura".')}
-              </small>
-            </div>
+            )}
+
+            {paymentMethod === 'CARD' && (
+              <div style={{ marginTop: 16, padding: '16px 18px', borderRadius: 6, border: '1px solid var(--flower-border)', background: 'var(--flower-muted)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                  <strong style={{ fontSize: 14 }}>{shop.t('Bank Card Details', 'Amakuru y’ikarita ya banki')}</strong>
+                  <span style={{ padding: '2px 8px', borderRadius: 4, background: '#1e293b', color: '#ffffff', fontWeight: 700, fontSize: 11 }}>VISA / MASTERCARD</span>
+                </div>
+                <div className="field-grid">
+                  <label className="checkout-field field-wide">
+                    <span>{shop.t('Cardholder Name', 'Izina riri ku ikarita')}</span>
+                    <input type="text" placeholder="Jane Doe" value={cardHolder} onChange={e => { setCardHolder(e.target.value); setFieldErrors(prev => ({ ...prev, cardFields: undefined })); }} />
+                  </label>
+                  <label className="checkout-field field-wide">
+                    <span>{shop.t('Card Number', 'Nimero y’ikarita')}</span>
+                    <input type="text" inputMode="numeric" placeholder="4532 •••• •••• ••••" maxLength={19} value={cardNumber} onChange={e => { setCardNumber(e.target.value); setFieldErrors(prev => ({ ...prev, cardFields: undefined })); }} />
+                  </label>
+                  <label className="checkout-field">
+                    <span>{shop.t('Expiry (MM/YY)', 'Igihe izarangirira')}</span>
+                    <input type="text" placeholder="08/28" maxLength={5} value={cardExpiry} onChange={e => { setCardExpiry(e.target.value); setFieldErrors(prev => ({ ...prev, cardFields: undefined })); }} />
+                  </label>
+                  <label className="checkout-field">
+                    <span>CVC</span>
+                    <input type="password" inputMode="numeric" placeholder="123" maxLength={4} value={cardCvc} onChange={e => { setCardCvc(e.target.value); setFieldErrors(prev => ({ ...prev, cardFields: undefined })); }} />
+                  </label>
+                </div>
+                {fieldErrors.cardFields && <small className="field-error" role="alert" style={{ display: 'block', marginTop: 6 }}>{fieldErrors.cardFields}</small>}
+              </div>
+            )}
           </fieldset>
 
           {paymentMethod === 'MANUAL' && !shop.manualOrdering && (

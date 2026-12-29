@@ -9,10 +9,12 @@ import { notifyOrderCreated, notifyOrderStatusChanged } from './notifications';
 
 export async function createOrder(userId: string, input: unknown) {
   const values = parseRequired(orderSchema, input);
-  if (values.paymentMethod === 'MANUAL' && process.env.MANUAL_ORDERING_ENABLED !== 'true') {
+  const onlineConfigured = getActivePaymentProvider().isConfigured();
+  const manualEnabled = process.env.MANUAL_ORDERING_ENABLED === 'true';
+  if (values.paymentMethod === 'MANUAL' && !manualEnabled) {
     throw new ShopError('Ordering is not available yet. Please contact us about your flowers.', 503);
   }
-  if (values.paymentMethod !== 'MANUAL' && !getActivePaymentProvider().isConfigured()) {
+  if (values.paymentMethod !== 'MANUAL' && !onlineConfigured && !manualEnabled) {
     throw new ShopError('Online payments are not configured. No payment has been taken.', 503);
   }
   const { requestKey, items, zoneId, promoCode, ...details } = values;
