@@ -234,7 +234,7 @@ export default function Homepage() {
                     <Heart size={17} />
                   </button>
                   <button
-                    className="quick-add" disabled={product.preview || product.stock < 1}
+                    className="quick-add" disabled={product.preview || (!product.madeToOrder && product.stock < 1)}
                     onClick={(e) => add(product, e)}
                     aria-label={`Add ${language === "rw" && product.nameRw ? product.nameRw : product.name} to bag`}
                   >
