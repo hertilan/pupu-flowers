@@ -2,14 +2,45 @@
 import { localLabel } from '@/lib/flowers/locale';
 import Link from 'next/link';
 import { useCallback, useRef, useState, useEffect, type FormEvent } from 'react';
-import { Calendar, CheckCircle2, Clock, Flower2, Gift, Headphones, Loader2, Lock, MapPin, ShieldCheck, Sparkles, Star, Tag, Truck, User, X } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Calendar, CheckCircle2, Clock, Flower2, Headphones, Loader2, Lock, MapPin, Search, Sparkles, Star, Tag, Truck, X } from 'lucide-react';
 import { shopRequest, useShop } from './shop-context';
 import { money } from '@/lib/flowers/types';
 import { kigaliDate, validFutureDate } from '@/lib/flowers/validation';
-import { getSectorsForDistrict, RWANDA_DISTRICTS } from '@/lib/rwanda-locations';
+import { getSectorsForDistrict } from '@/lib/rwanda-locations';
+
+const KIGALI_PLACES = Array.from(new Set([
+  'Kimironko Market',
+  'Kimihurura',
+  'Kacyiru',
+  'Remera',
+  'Nyarutarama',
+  'Kisimenti',
+  'Kigali Heights',
+  'Gishushu',
+  'Gisozi',
+  'Kanombe',
+  'Kicukiro Centre',
+  'Nyamirambo',
+  'Muhima',
+  'Nyarugenge',
+  'Kagugu',
+  'Gacuriro',
+  'Niboye',
+  'Sonatubes',
+  'Kabuga',
+  'Masaka',
+  'Rebero',
+  'Rwandex',
+  'Kiyovu',
+  ...getSectorsForDistrict('Gasabo'),
+  ...getSectorsForDistrict('Kicukiro'),
+  ...getSectorsForDistrict('Nyarugenge'),
+]));
 
 type Order = {
   id: string;
+  guestToken?: string | null;
   status: string;
   paymentStatus: string;
   total: number;
@@ -36,19 +67,15 @@ const TIME_SLOTS = [
 
 export function Checkout() {
   const shop = useShop();
-  const [recipientMode, setRecipientMode] = useState<'gift' | 'self'>('gift');
   const [buyerName, setBuyerName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
-  const [recipientName, setRecipientName] = useState('');
-  const [recipientPhone, setRecipientPhone] = useState('');
-  const [district, setDistrict] = useState('Gasabo');
-  const [sector, setSector] = useState('');
   const [address, setAddress] = useState('');
-  const [deliveryNotes, setDeliveryNotes] = useState('');
+  const [placeSuggestionsOpen, setPlaceSuggestionsOpen] = useState(false);
   const [zoneId, setZoneId] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [deliveryTime, setDeliveryTime] = useState<string>(TIME_SLOTS[0].id);
+  const [hasSpecialWords, setHasSpecialWords] = useState(false);
   const [gift, setGift] = useState('');
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; discountAmount: number } | null>(null);
@@ -84,32 +111,23 @@ export function Checkout() {
     if (!shop.hydrated || draftLoaded.current || !shop.draft) return;
     draftLoaded.current = true;
     const d = shop.draft;
-    if (d.recipientMode) setRecipientMode(d.recipientMode);
     if (d.buyerName) setBuyerName(d.buyerName);
     if (d.email) setEmail(d.email);
     if (d.phone) setPhone(d.phone);
-    if (d.recipientName) setRecipientName(d.recipientName);
-    if (d.recipientPhone) setRecipientPhone(d.recipientPhone);
-    if (d.district) setDistrict(d.district);
-    if (d.sector) setSector(d.sector);
     if (d.address) setAddress(d.address);
-    if (d.deliveryNotes) setDeliveryNotes(d.deliveryNotes);
     if (d.zoneId) setZoneId(d.zoneId);
     if (d.deliveryDate) setDeliveryDate(d.deliveryDate);
     if (d.deliveryTime) setDeliveryTime(d.deliveryTime);
     if (d.promoCode) setPromoInput(d.promoCode);
-    if (d.gift) setGift(d.gift);
+    if (d.gift) {
+      setGift(d.gift);
+      setHasSpecialWords(true);
+    }
     lastSavedDraft.current = JSON.stringify({
-      recipientMode: d.recipientMode || 'gift',
       buyerName: d.buyerName || '',
       email: d.email || '',
       phone: d.phone || '',
-      recipientName: d.recipientName || '',
-      recipientPhone: d.recipientPhone || '',
-      district: d.district || 'Gasabo',
-      sector: d.sector || '',
       address: d.address || '',
-      deliveryNotes: d.deliveryNotes || '',
       zoneId: d.zoneId || '',
       deliveryDate: d.deliveryDate || '',
       deliveryTime: d.deliveryTime || TIME_SLOTS[0].id,
@@ -123,37 +141,31 @@ export function Checkout() {
   useEffect(() => {
     if (!shop.hydrated || order) return;
     const payload = {
-      recipientMode,
       buyerName,
       email,
       phone,
-      recipientName,
-      recipientPhone,
-      district,
-      sector,
       address,
-      deliveryNotes,
       zoneId,
       deliveryDate,
       deliveryTime,
       promoCode: appliedPromo?.code || promoInput,
-      gift,
+      gift: hasSpecialWords ? gift : '',
     };
     const serialized = JSON.stringify(payload);
     if (serialized === lastSavedDraft.current) return;
     const timer = setTimeout(() => {
-      if (!buyerName && !email && !phone && !address && !gift && !zoneId && !deliveryDate && !sector) return;
+      if (!buyerName && !email && !phone && !address && !gift && !zoneId && !deliveryDate) return;
       lastSavedDraft.current = serialized;
       saveDraft(payload);
     }, 800);
     return () => clearTimeout(timer);
-  }, [shop.hydrated, order, recipientMode, buyerName, email, phone, recipientName, recipientPhone, district, sector, address, deliveryNotes, zoneId, deliveryDate, deliveryTime, appliedPromo, promoInput, gift, saveDraft]);
+  }, [shop.hydrated, order, buyerName, email, phone, address, zoneId, deliveryDate, deliveryTime, appliedPromo, promoInput, hasSpecialWords, gift, saveDraft]);
 
   const minDate = kigaliDate(new Date(Date.now() + 86400000));
   const maxDate = kigaliDate(new Date(Date.now() + 365 * 86400000));
   const fee = shop.zones.find(z => z.id === zoneId)?.charge || 0;
   const discount = appliedPromo?.discountAmount || 0;
-  const sectors = getSectorsForDistrict(district);
+  const matchingPlaces = KIGALI_PLACES.filter(p => !address.trim() || p.toLowerCase().includes(address.trim().toLowerCase())).slice(0, 6);
   const unavailable = shop.lines.some(l => {
     const p = shop.products.find(p => p.id === l.productId && !p.preview);
     return !p || (!p.madeToOrder && p.stock < l.quantity);
@@ -179,8 +191,8 @@ export function Checkout() {
     }
   }
 
-  const effectiveRecipientName = recipientMode === 'self' ? buyerName : recipientName;
-  const effectiveRecipientPhone = recipientMode === 'self' ? phone : recipientPhone;
+  const effectiveRecipientName = buyerName;
+  const effectiveRecipientPhone = phone;
 
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
@@ -188,11 +200,7 @@ export function Checkout() {
     if (buyerName.trim().length < 2) next.buyerName = shop.t('Enter your full name (at least 2 characters).', 'Andika amazina yawe yuzuye.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) next.email = shop.t('Enter a valid email address.', 'Andika imeyili ikwiye.');
     if (!phonePattern.test(phone.trim())) next.phone = shop.t('Enter a valid phone number (e.g. +250 78...).', 'Andika nimero ya telefoni ikwiye.');
-    if (recipientMode === 'gift') {
-      if (recipientName.trim().length < 2) next.recipientName = shop.t('Enter the recipient’s name.', 'Andika amazina y’uwo zigenewe.');
-      if (!phonePattern.test(recipientPhone.trim())) next.recipientPhone = shop.t('Enter a valid recipient phone number.', 'Andika telefoni y’uwo zigenewe.');
-    }
-    if (address.trim().length < 5) next.address = shop.t('Enter a street address, neighbourhood or landmark.', 'Andika aderesi cyangwa ikimenyetso cyo kuhagera.');
+    if (address.trim().length < 5) next.address = shop.t('Search or type your delivery place in Kigali.', 'Andika cyangwa uhitemo aho indabo zigezwa.');
     if (!zoneId) next.zoneId = shop.t('Select a Kigali delivery zone.', 'Hitamo agace ko kugezamo indabo.');
     if (!deliveryDate) {
       next.deliveryDate = shop.t('Choose a preferred delivery date.', 'Hitamo itariki yo kugeza indabo.');
@@ -244,8 +252,6 @@ export function Checkout() {
 
     const combinedAddress = [
       address.trim(),
-      [sector.trim(), district.trim()].filter(Boolean).join(', '),
-      deliveryNotes.trim() ? `Note: ${deliveryNotes.trim()}` : '',
       `Window: ${deliveryTime}`,
     ]
       .filter(Boolean)
@@ -253,7 +259,7 @@ export function Checkout() {
       .slice(0, 300);
 
     const combinedGift = [
-      gift.trim(),
+      hasSpecialWords ? gift.trim() : '',
       customizationNotes ? `[${customizationNotes}]` : '',
     ]
       .filter(Boolean)
@@ -399,8 +405,11 @@ export function Checkout() {
         </div>
 
         <div className="confirmation-actions">
-          <Link className="primary-button" href="/tracking">
-            {shop.t('Track your request', 'Kurikirana ubusabe')}
+          <Link
+            className="primary-button"
+            href={`/tracking/${order.id}${order.guestToken ? `?token=${encodeURIComponent(order.guestToken)}` : ''}`}
+          >
+            {shop.t('Track your order', 'Kurikirana ubusabe')}
           </Link>
           <Link className="flower-chip" href="/shop">
             {shop.t('Continue browsing', 'Komeza kureba indabo')}
@@ -450,34 +459,17 @@ export function Checkout() {
         </p>
 
         {shop.user ? (
-          <div className="checkout-demo-banner">
-            <CheckCircle2 size={20} style={{ color: 'var(--flower-primary)' }} />
-            <div>
-              <strong>{shop.t('Signed in as', 'Winjiye nka')} {shop.user.name || shop.user.email}</strong>
-              <span>
-                {shop.t(
-                  'Your order request and live delivery updates will be linked to your account.',
-                  'Ubusabe bwawe n’amakuru yo kukugezaho indabo bizahuzwa na konti yawe.'
-                )}
-              </span>
-            </div>
-          </div>
+          <p style={{ marginTop: 10, fontSize: 14, color: 'var(--flower-primary)', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <CheckCircle2 size={16} />
+            {shop.t('Signed in as', 'Winjiye nka')} {shop.user.name || shop.user.email}
+          </p>
         ) : !shop.userLoading ? (
-          <div className="checkout-demo-banner">
-            <ShieldCheck size={20} />
-            <div>
-              <strong>{shop.t('Sign in required to place your request', 'Injira mbere yo gutanga ubusabe')}</strong>
-              <span>
-                <Link href="/login?next=/checkout" style={{ textDecoration: 'underline', fontWeight: 500 }}>
-                  {shop.t('Sign in or create an account', 'Injira cyangwa ufungure konti')}
-                </Link>{' '}
-                {shop.t(
-                  'so your order request and delivery updates stay linked to you.',
-                  'kugira ngo ubusabe bwawe n’amakuru yo kubugezaho bikomeze kukugeraho.'
-                )}
-              </span>
-            </div>
-          </div>
+          <p style={{ marginTop: 10, fontSize: 14, color: 'var(--flower-ink-soft)' }}>
+            {shop.t('Checking out as guest ·', 'Uragura utarinjiye ·')}{' '}
+            <Link href="/login?next=/checkout" style={{ textDecoration: 'underline', fontWeight: 500 }}>
+              {shop.t('Have an account? Sign in', 'Ufite konti? Injira')}
+            </Link>
+          </p>
         ) : null}
       </div>
 
@@ -546,104 +538,87 @@ export function Checkout() {
           <fieldset className="checkout-step" disabled={busy}>
             <legend>
               <span className="step-number">2</span>
-              {shop.t('Recipient & delivery', 'Uwo zigenewe n’aho zigezwa')}
+              {shop.t('Delivery & special words', 'Aho zigezwa n’ubutumwa')}
             </legend>
             <p>
               {shop.t(
-                'Sending a surprise to someone special, or ordering flowers for yourself?',
-                'Urohereza impano ku muntu ukunda cyangwa ni wowe uzihitiyemo?'
+                'Search a Kigali area or type any local landmark where we should deliver.',
+                'Shaka cyangwa wandike aho indabo zigezwa i Kigali.'
               )}
             </p>
 
-            <div className="recipient-toggle" role="group" aria-label={shop.t('Recipient type', 'Uwo indabo zigenewe')}>
-              <button
-                type="button"
-                className={recipientMode === 'gift' ? 'selected' : ''}
-                aria-pressed={recipientMode === 'gift'}
-                onClick={() => setRecipientMode('gift')}
-              >
-                <Gift size={15} />
-                {shop.t('Sending to someone else', 'Ndasabira undi muntu')}
-              </button>
-              <button
-                type="button"
-                className={recipientMode === 'self' ? 'selected' : ''}
-                aria-pressed={recipientMode === 'self'}
-                onClick={() => setRecipientMode('self')}
-              >
-                <User size={15} />
-                {shop.t('Delivering to myself', 'Zizangezweho')}
-              </button>
-            </div>
-
             <div className="field-grid">
-              {recipientMode === 'gift' && (
-                <>
-                  <label className="checkout-field">
-                    <span>{shop.t('Recipient name', 'Amazina y’uwo zigenewe')}</span>
-                    <input
-                      name="recipientName"
-                      type="text"
-                      value={recipientName}
-                      onChange={e => { setRecipientName(e.target.value); setFieldErrors(prev => ({ ...prev, recipientName: undefined })); }}
-                      aria-invalid={Boolean(fieldErrors.recipientName)}
-                      required
-                    />
-                    {fieldErrors.recipientName && <small className="field-error" role="alert">{fieldErrors.recipientName}</small>}
-                  </label>
-                  <label className="checkout-field">
-                    <span>{shop.t('Recipient phone', 'Telefoni y’uwo zigenewe')}</span>
-                    <input
-                      name="recipientPhone"
-                      type="tel"
-                      placeholder="+250 78..."
-                      value={recipientPhone}
-                      onChange={e => { setRecipientPhone(e.target.value); setFieldErrors(prev => ({ ...prev, recipientPhone: undefined })); }}
-                      aria-invalid={Boolean(fieldErrors.recipientPhone)}
-                      required
-                    />
-                    {fieldErrors.recipientPhone && <small className="field-error" role="alert">{fieldErrors.recipientPhone}</small>}
-                  </label>
-                </>
-              )}
-
-              <label className="checkout-field">
-                <span>{shop.t('District', 'Akarere')}</span>
-                <select
-                  value={district}
-                  onChange={e => { setDistrict(e.target.value); setSector(''); }}
-                >
-                  {RWANDA_DISTRICTS.map(d => (
-                    <option key={d} value={d}>{d}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="checkout-field">
-                <span>{shop.t('Sector', 'Umurenge')}</span>
-                <select
-                  value={sector}
-                  onChange={e => setSector(e.target.value)}
-                >
-                  <option value="">{shop.t('Select sector (optional)', 'Hitamo umurenge')}</option>
-                  {sectors.map(s => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="checkout-field field-wide">
-                <span>{shop.t('Street address & neighbourhood', 'Aderesi n’agace')}</span>
-                <input
-                  name="address"
-                  type="text"
-                  maxLength={200}
-                  placeholder={shop.t('e.g. KG 12 Ave, Kimihurura, near…', 'urugero: KG 12 Ave, Kimihurura…')}
-                  value={address}
-                  onChange={e => { setAddress(e.target.value); setFieldErrors(prev => ({ ...prev, address: undefined })); }}
-                  aria-invalid={Boolean(fieldErrors.address)}
-                  required
-                />
+              <label className="checkout-field field-wide" style={{ position: 'relative' }}>
+                <span>{shop.t('Delivery place / address in Kigali', 'Aho indabo zigezwa i Kigali')}</span>
+                <div style={{ position: 'relative' }}>
+                  <Search size={15} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--flower-ink-soft)', pointerEvents: 'none' }} />
+                  <input
+                    name="address"
+                    type="text"
+                    maxLength={200}
+                    autoComplete="off"
+                    placeholder={shop.t('Search e.g. Kimironko Market, or type e.g. Kimihurura ku Kazu k’Amazi', 'Urugero: Kimironko Market cyangwa Kimihurura ku Kazu k’Amazi')}
+                    value={address}
+                    style={{ paddingLeft: 36 }}
+                    onFocus={() => setPlaceSuggestionsOpen(true)}
+                    onBlur={() => setTimeout(() => setPlaceSuggestionsOpen(false), 150)}
+                    onChange={e => {
+                      setAddress(e.target.value);
+                      setPlaceSuggestionsOpen(true);
+                      setFieldErrors(prev => ({ ...prev, address: undefined }));
+                    }}
+                    aria-invalid={Boolean(fieldErrors.address)}
+                    required
+                  />
+                </div>
+                {placeSuggestionsOpen && matchingPlaces.length > 0 && (
+                  <div
+                    role="listbox"
+                    style={{
+                      position: 'absolute',
+                      top: '100%',
+                      left: 0,
+                      right: 0,
+                      zIndex: 25,
+                      background: 'var(--flower-background)',
+                      border: '1px solid var(--flower-border)',
+                      borderRadius: 6,
+                      boxShadow: '0 10px 24px rgba(0,0,0,0.08)',
+                      marginTop: 4,
+                      maxHeight: 200,
+                      overflowY: 'auto',
+                    }}
+                  >
+                    {matchingPlaces.map(place => (
+                      <button
+                        key={place}
+                        type="button"
+                        onMouseDown={e => {
+                          e.preventDefault();
+                          setAddress(place);
+                          setPlaceSuggestionsOpen(false);
+                          setFieldErrors(prev => ({ ...prev, address: undefined }));
+                        }}
+                        style={{
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '9px 12px',
+                          border: 0,
+                          borderBottom: '1px solid var(--flower-border)',
+                          background: 'transparent',
+                          cursor: 'pointer',
+                          fontSize: 13.5,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <MapPin size={13} style={{ flexShrink: 0, color: 'var(--flower-primary)' }} />
+                        <span>{place}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {fieldErrors.address && <small className="field-error" role="alert">{fieldErrors.address}</small>}
               </label>
 
@@ -692,13 +667,11 @@ export function Checkout() {
                   aria-invalid={Boolean(fieldErrors.deliveryDate)}
                   required
                 />
-                {fieldErrors.deliveryDate
-                  ? <small className="field-error" role="alert">{fieldErrors.deliveryDate}</small>
-                  : <small>{shop.t('Next-day and scheduled deliveries across Kigali.', 'Kugezwa i Kigali guhera ejo n’iminsi ikurikira.')}</small>}
+                {fieldErrors.deliveryDate && <small className="field-error" role="alert">{fieldErrors.deliveryDate}</small>}
               </label>
             </div>
 
-            <div className="checkout-field" style={{ marginTop: 20 }}>
+            <div className="checkout-field" style={{ marginTop: 18 }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Clock size={13} /> {shop.t('Preferred delivery window', 'Igihe wifuza ko zigeraho')}
               </span>
@@ -718,29 +691,36 @@ export function Checkout() {
               </div>
             </div>
 
-            <label className="checkout-field">
-              <span>{shop.t('Delivery instructions (optional)', 'Amabwiriza yo kuhagera (si ngombwa)')}</span>
-              <input
-                type="text"
-                maxLength={80}
-                placeholder={shop.t('Gate code, building floor, or call upon arrival', 'Nimero y’inzu, urupapuro cyangwa guhamagara ahageze')}
-                value={deliveryNotes}
-                onChange={e => setDeliveryNotes(e.target.value)}
-              />
-            </label>
-
-            <label className="checkout-field">
-              <span>
-                {shop.t('Gift message (optional)', 'Ubutumwa ku mpano (si ngombwa)')} · {gift.length}/200
-              </span>
-              <textarea
-                name="gift"
-                maxLength={200}
-                placeholder={shop.t('Write a personal note for the complimentary card…', 'Andika ubutumwa bugufi buzashyirwa ku ikarita…')}
-                value={gift}
-                onChange={e => setGift(e.target.value)}
-              />
-            </label>
+            <div className="checkout-field" style={{ marginTop: 18 }}>
+              <span>{shop.t('Do you have special words you want on the flowers?', 'Hari amagambo yihariye wifuza ko twandika ku ndabo?')}</span>
+              <div className="recipient-toggle" role="group" aria-label={shop.t('Special words on flowers', 'Amagambo ku ndabo')} style={{ marginBottom: hasSpecialWords ? 10 : 0 }}>
+                <button
+                  type="button"
+                  className={!hasSpecialWords ? 'selected' : ''}
+                  aria-pressed={!hasSpecialWords}
+                  onClick={() => setHasSpecialWords(false)}
+                >
+                  {shop.t('No', 'Oya')}
+                </button>
+                <button
+                  type="button"
+                  className={hasSpecialWords ? 'selected' : ''}
+                  aria-pressed={hasSpecialWords}
+                  onClick={() => setHasSpecialWords(true)}
+                >
+                  {shop.t('Yes, add words', 'Yego, andikaho')}
+                </button>
+              </div>
+              {hasSpecialWords && (
+                <textarea
+                  name="gift"
+                  maxLength={200}
+                  placeholder={shop.t('Write the message you want on your flowers…', 'Andika ubutumwa bwihariye bushobora gushyirwa ku ndabo…')}
+                  value={gift}
+                  onChange={e => setGift(e.target.value)}
+                />
+              )}
+            </div>
 
             <div className="delivery-note">
               <Calendar size={14} />
@@ -1101,9 +1081,12 @@ function statusStepIndex(order: Order) {
 
 export function Tracking() {
   const shop = useShop();
+  const router = useRouter();
   const [orders, setOrders] = useState<Order[]>([]);
   const [bookings, setBookings] = useState<BookingSummary[]>([]);
   const [activeTab, setActiveTab] = useState<OrderFilterTab>('all');
+  const [lookupId, setLookupId] = useState('');
+  const [lookupEmail, setLookupEmail] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -1171,11 +1154,30 @@ export function Tracking() {
         </p>
       ) : !shop.userLoading ? (
         <div className="flower-panel" style={{ marginTop: 16 }}>
-          <p>
+          <h2 style={{ marginTop: 0 }}>{shop.t('Track an Order', 'Kurikirana itumiza')}</h2>
+          <form
+            className="flower-form"
+            onSubmit={e => {
+              e.preventDefault();
+              if (!lookupId.trim() || !lookupEmail.trim()) return;
+              router.push(`/tracking/${encodeURIComponent(lookupId.trim())}?email=${encodeURIComponent(lookupEmail.trim())}`);
+            }}
+          >
+            <label>
+              {shop.t('Order Number / ID', 'Nimero y’itumiza')}
+              <input type="text" required value={lookupId} onChange={e => setLookupId(e.target.value)} placeholder="e.g. cmxq..." />
+            </label>
+            <label>
+              {shop.t('Email used at checkout', 'Imeyili wakoresheje')}
+              <input type="email" required value={lookupEmail} onChange={e => setLookupEmail(e.target.value)} placeholder="you@example.com" />
+            </label>
+            <button type="submit" className="primary-button">{shop.t('Track Order', 'Kurikirana')}</button>
+          </form>
+          <p style={{ marginTop: 14, fontSize: 14 }}>
             <Link href="/login?next=/tracking" style={{ textDecoration: 'underline', fontWeight: 500 }}>
               {shop.t('Sign in', 'Injira')}
             </Link>{' '}
-            {shop.t('with your account to view your orders and booking requests.', 'ukoreshe konti yawe kugira ngo urebe ibyo watumije na gahunda wasabye.')}
+            {shop.t('if you have an account and want to view all your orders and bookings.', 'niba ufite konti kugira ngo urebe ibyo watumije byose.')}
           </p>
         </div>
       ) : null}
@@ -1280,6 +1282,9 @@ export function Tracking() {
 
 export function OrderTrackingDetail({ orderId }: { orderId: string }) {
   const shop = useShop();
+  const searchParams = useSearchParams();
+  const guestToken = searchParams.get('token') || '';
+  const guestEmail = searchParams.get('email') || '';
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1290,18 +1295,21 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
   const [refundReason, setRefundReason] = useState('');
 
   const loadOrder = useCallback((silent = false) => {
-    if (shop.userLoading) return;
-    if (!shop.user) {
+    if (!guestToken && !guestEmail && shop.userLoading) return;
+    if (!guestToken && !guestEmail && !shop.user) {
       setLoading(false);
       return;
     }
     if (!silent) setLoading(true);
     setError('');
-    shopRequest<Order>(`orders?id=${encodeURIComponent(orderId)}`)
+    const query = new URLSearchParams({ id: orderId });
+    if (guestToken) query.set('token', guestToken);
+    else if (guestEmail) query.set('email', guestEmail);
+    shopRequest<Order>(`orders?${query.toString()}`)
       .then(setOrder)
       .catch(err => setError(err instanceof Error ? err.message : 'Order not found.'))
       .finally(() => { if (!silent) setLoading(false); });
-  }, [orderId, shop.user, shop.userLoading]);
+  }, [orderId, guestToken, guestEmail, shop.user, shop.userLoading]);
 
   useEffect(() => {
     loadOrder(shop.orderUpdateTick > 0);
@@ -1361,7 +1369,7 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
     setError('');
     setActionNotice('');
     try {
-      const updated = await shopRequest<Order>('orders', { action: 'refund', orderId: order.id, reason: refundReason }, 'PATCH');
+      const updated = await shopRequest<Order>('orders', { action: 'refund', orderId: order.id, reason: refundReason, ...(guestToken ? { token: guestToken } : {}) }, 'PATCH');
       setOrder(updated);
       setRefundReason('');
       setActionNotice(shop.t('Refund / issue claim submitted. Our Kigali team will review and contact you.', 'Ubusabe bwo gusubizwa bwakiriwe.'));
@@ -1372,7 +1380,7 @@ export function OrderTrackingDetail({ orderId }: { orderId: string }) {
     }
   }
 
-  if (!shop.userLoading && !shop.user) {
+  if (!guestToken && !guestEmail && !shop.userLoading && !shop.user) {
     return (
       <main className="flower-page">
         <h1>{shop.t('Order Tracking', 'Gukurikirana indabo')}</h1>

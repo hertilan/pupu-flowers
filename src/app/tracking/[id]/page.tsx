@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { OrderTrackingDetail } from '@/components/flowers/checkout';
 
 export const metadata = {
@@ -7,5 +8,9 @@ export const metadata = {
 
 export default async function OrderTrackingPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <OrderTrackingDetail orderId={id} />;
+  return (
+    <Suspense fallback={<main className="flower-page" style={{ minHeight: '70vh' }} />}>
+      <OrderTrackingDetail orderId={id} />
+    </Suspense>
+  );
 }

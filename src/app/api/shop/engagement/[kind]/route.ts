@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { requireAuth } from '@/lib/auth-middleware';
+import { getOptionalUserId } from '@/lib/flowers/cart';
 import { prisma } from '@/lib/prisma';
 import { bookingSchema, reviewSchema, subscriptionSchema, parseRequired } from '@/lib/flowers/validation';
 import { json, shopError, ShopError } from '@/lib/flowers/http';
@@ -69,16 +70,20 @@ export async function POST(request: NextRequest, context: Context) {
     if (limited) return limited;
 
     const { kind } = await context.params;
-    const auth = await requireAuth(request);
-    if (auth.error) return auth.error;
-    const userId = auth.payload.userId;
     const body = await request.json();
 
     if (kind === 'bookings') {
-      const created = await prisma.flowerBooking.create({ data: { userId, ...parseRequired(bookingSchema, body) } });
+      const userId = await getOptionalUserId(request);
+      const created = await prisma.flowerBooking.create({
+        data: { ...(userId ? { userId } : {}), ...parseRequired(bookingSchema, body) },
+      });
       void notifyBookingCreated(created);
       return json(created, 201);
     }
+
+    const auth = await requireAuth(request);
+    if (auth.error) return auth.error;
+    const userId = auth.payload.userId;
     if (kind === 'reviews') {
       const data = parseRequired(reviewSchema, body);
       return json(

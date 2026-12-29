@@ -287,8 +287,9 @@ model DeliveryZone {
 
 model FlowerOrder {
   id             String @id @default(cuid())
-  userId         String
-  user           User @relation(fields: [userId], references: [id])
+  userId         String?
+  user           User? @relation(fields: [userId], references: [id])
+  guestToken     String?
   requestKey     String
   requestHash    String
   status         FlowerOrderStatus @default(REQUESTED)
@@ -314,6 +315,9 @@ model FlowerOrder {
   updates        FlowerOrderUpdate[]
   payments       FlowerPayment[]
   @@unique([userId, requestKey])
+  @@index([requestKey])
+  @@index([guestToken])
+  @@index([email, createdAt])
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
@@ -440,8 +444,8 @@ model FlowerCartItem {
 
 model FlowerBooking {
   id        String @id @default(cuid())
-  userId    String
-  user      User @relation(fields: [userId], references: [id])
+  userId    String?
+  user      User? @relation(fields: [userId], references: [id])
   name      String
   email     String
   phone     String

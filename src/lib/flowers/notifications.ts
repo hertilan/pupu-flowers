@@ -43,13 +43,14 @@ async function safeSend(opts: { to: string; subject: string; body: string; html:
 
 export async function notifyOrderCreated(order: {
   id: string;
+  guestToken?: string | null;
   buyerName: string;
   email: string;
   total: number;
   deliveryDate: string;
   zoneName: string;
 }) {
-  const trackUrl = appUrl(`/tracking/${order.id}`);
+  const trackUrl = appUrl(`/tracking/${order.id}${order.guestToken ? `?token=${encodeURIComponent(order.guestToken)}` : ''}`);
   await safeSend({
     to: order.email,
     subject: `Pupu Flowers · Order Received (${order.id})`,
@@ -71,12 +72,13 @@ export async function notifyOrderCreated(order: {
 
 export async function notifyOrderStatusChanged(order: {
   id: string;
+  guestToken?: string | null;
   buyerName: string;
   email: string;
   deliveryDate: string;
   zoneName: string;
 }, status: string, message: string) {
-  const trackUrl = appUrl(`/tracking/${order.id}`);
+  const trackUrl = appUrl(`/tracking/${order.id}${order.guestToken ? `?token=${encodeURIComponent(order.guestToken)}` : ''}`);
   const headline = STATUS_HEADLINES[status] || `Order Update: ${status}`;
   await safeSend({
     to: order.email,

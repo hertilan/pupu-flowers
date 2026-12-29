@@ -123,8 +123,17 @@ export function EngagementForm({
         </p>
       ) : !shop.userLoading ? (
         <p>
-          <Link href={`/login?next=${encodeURIComponent(nextRoute)}`}>{shop.t('Sign in', 'Injira')}</Link>{' '}
-          {shop.t('to submit and manage your requests.', 'kugira ngo wohereze kandi ukurikirane ubusabe.')}
+          {kind === 'bookings' ? (
+            <>
+              {shop.t('No account needed to book ·', 'Ntibisaba konti kugira ngo usabe gahunda ·')}{' '}
+              <Link href={`/login?next=${encodeURIComponent(nextRoute)}`}>{shop.t('Sign in', 'Injira')}</Link>
+            </>
+          ) : (
+            <>
+              <Link href={`/login?next=${encodeURIComponent(nextRoute)}`}>{shop.t('Sign in', 'Injira')}</Link>{' '}
+              {shop.t('to submit and manage your requests.', 'kugira ngo wohereze kandi ukurikirane ubusabe.')}
+            </>
+          )}
         </p>
       ) : null}
       <form key={shop.user?.id || 'guest'} className="flower-form" onSubmit={submit}>
