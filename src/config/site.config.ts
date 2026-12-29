@@ -39,12 +39,12 @@ export const siteConfig = {
     emailUrl: '/brand/pupu-logo.png' as string | null,
   },
   icons: {
-    favicon: '/brand/flower.svg',
-    favicon16: '/brand/flower.svg',
-    favicon32: '/brand/flower.svg',
-    appleTouch: '/brand/flower.svg',
-    icon192: '/brand/flower.svg',
-    icon512: '/brand/flower.svg',
+    favicon: '/brand/pupu-logo.png',
+    favicon16: '/brand/pupu-logo.png',
+    favicon32: '/brand/pupu-logo.png',
+    appleTouch: '/brand/pupu-logo.png',
+    icon192: '/brand/pupu-logo.png',
+    icon512: '/brand/pupu-logo.png',
   },
 
   // ─── Theme (hex, must be valid #rrggbb) ────────────────────────────

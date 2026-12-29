@@ -11,7 +11,7 @@ export const metadata:Metadata={
   metadataBase:new URL(siteConfig.url), title:siteConfig.seo.title, description:siteConfig.description,
   keywords:[...siteConfig.seo.keywords], applicationName:siteConfig.name,
   alternates:{canonical:'./'},
-  icons:{icon:siteConfig.icons.favicon}, manifest:'/manifest.webmanifest',
+  icons:{icon:siteConfig.icons.favicon, shortcut:siteConfig.icons.favicon, apple:siteConfig.icons.appleTouch}, manifest:'/manifest.webmanifest',
   openGraph:{title:siteConfig.seo.title,description:siteConfig.description,siteName:siteConfig.name,type:'website',images:['/images/pupu-hero.webp']},
 };
 export default function RootLayout({children}:{children:ReactNode}) {return <html lang="en" suppressHydrationWarning><head>
