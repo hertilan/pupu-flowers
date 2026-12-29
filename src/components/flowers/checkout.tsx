@@ -72,6 +72,8 @@ export function Checkout() {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [placeSuggestionsOpen, setPlaceSuggestionsOpen] = useState(false);
+  const [remotePlaces, setRemotePlaces] = useState<string[]>([]);
+  const [placesLoading, setPlacesLoading] = useState(false);
   const [zoneId, setZoneId] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [deliveryTime, setDeliveryTime] = useState<string>(TIME_SLOTS[0].id);
@@ -165,7 +167,28 @@ export function Checkout() {
   const maxDate = kigaliDate(new Date(Date.now() + 365 * 86400000));
   const fee = shop.zones.find(z => z.id === zoneId)?.charge || 0;
   const discount = appliedPromo?.discountAmount || 0;
-  const matchingPlaces = KIGALI_PLACES.filter(p => !address.trim() || p.toLowerCase().includes(address.trim().toLowerCase())).slice(0, 6);
+  const localMatches = KIGALI_PLACES.filter(p => !address.trim() || p.toLowerCase().includes(address.trim().toLowerCase())).slice(0, 6);
+  const matchingPlaces = address.trim().length >= 3 && remotePlaces.length ? remotePlaces : localMatches;
+
+  useEffect(() => {
+    const q = address.trim();
+    if (!placeSuggestionsOpen || q.length < 3) {
+      setRemotePlaces([]);
+      setPlacesLoading(false);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      setPlacesLoading(true);
+      shopRequest<{ places: string[] }>(`places?q=${encodeURIComponent(q)}`)
+        .then(res => {
+          if (active && Array.isArray(res.places)) setRemotePlaces(res.places);
+        })
+        .catch(() => undefined)
+        .finally(() => { if (active) setPlacesLoading(false); });
+    }, 280);
+    return () => { active = false; clearTimeout(timer); };
+  }, [address, placeSuggestionsOpen]);
   const unavailable = shop.lines.some(l => {
     const p = shop.products.find(p => p.id === l.productId && !p.preview);
     return !p || (!p.madeToOrder && p.stock < l.quantity);
@@ -571,7 +594,7 @@ export function Checkout() {
                     required
                   />
                 </div>
-                {placeSuggestionsOpen && matchingPlaces.length > 0 && (
+                {placeSuggestionsOpen && (matchingPlaces.length > 0 || placesLoading) && (
                   <div
                     role="listbox"
                     style={{
@@ -585,10 +608,15 @@ export function Checkout() {
                       borderRadius: 6,
                       boxShadow: '0 10px 24px rgba(0,0,0,0.08)',
                       marginTop: 4,
-                      maxHeight: 200,
+                      maxHeight: 220,
                       overflowY: 'auto',
                     }}
                   >
+                    {placesLoading && !matchingPlaces.length && (
+                      <div style={{ padding: '10px 12px', fontSize: 13, color: 'var(--flower-ink-soft)' }}>
+                        {shop.t('Searching Rwanda places…', 'Turimo gushaka aho hantu mu Rwanda…')}
+                      </div>
+                    )}
                     {matchingPlaces.map(place => (
                       <button
                         key={place}
